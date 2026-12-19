@@ -103,7 +103,7 @@ describe('the page says it', () => {
     expect(onPoint).toContain('        say(noPlaceWords(d, null, from, ctx));');
   });
   it('after a hang or a copy that found no place, for the ball that was to hang', () => {
-    expect(onPoint).toContain('      const kind = armed ? armed.like : brush;\n      const o = applyHang(d, at, armed ? armed.like : brush, ctx);');
+    expect(onPoint).toContain('      const kind = armed ? armed.like : brush;\n      let o = applyHang(d, at, armed ? armed.like : brush, ctx);');
     expect(onPoint).toContain('        say(noPlaceWords(d, kind, -1, ctx));');
   });
   it('and nowhere says the old line without asking the scene first', () => {

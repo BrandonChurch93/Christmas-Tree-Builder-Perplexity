@@ -205,6 +205,62 @@ export function noBranchWords(q: NoBranchAsk, words: { noBranch: string; noBranc
   return q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
 }
 
+/** A ball as the scene draws it in the window: its middle and its radius, in CSS pixels. */
+export interface DrawnBall {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** What the page knows of a hang before it commits it (row 175, ruling (1771), 5). */
+export interface HangAsk {
+  film: boolean;
+  /**
+   * The pointed place in the window, in CSS pixels: the click or the tap, or with the keys the middle of the ball
+   * as it would hang on the marker's own place. Null: nothing was pointed at, and the hang is not held to a place.
+   */
+  pointed: { x: number; y: number } | null;
+  /**
+   * The ball as the scene would draw it on the place the hang names (the host's placeDrawn). Null: the scene says
+   * the window does not show it. Left out: the host has no such answer, and the hang stands as the scene names it.
+   */
+  ball?: DrawnBall | null;
+  /** The band in CSS pixels: how far past its own radius the ball's middle may lie from the pointed place. */
+  band: number;
+  /** The scene's own answer for that place (the host's outside): it lies outside the free part of the window. */
+  outside: boolean;
+  /** Whether that ball lies whole in the free part of the window (hangWhole). */
+  whole: boolean;
+}
+
+/**
+ * Whether a ball lies whole in the free part of the window: `out` is the scene's own question of the box
+ * (src/scenes/pointing.ts, outOfFree), asked at the ball's four outermost places. No box is told here.
+ */
+export function hangWhole(ball: DrawnBall, out: (x: number, y: number) => boolean): boolean {
+  return !out(ball.x - ball.r, ball.y) && !out(ball.x + ball.r, ball.y) && !out(ball.x, ball.y - ball.r) && !out(ball.x, ball.y + ball.r);
+}
+
+/**
+ * THE PAGE'S OWN GUARD OF A HANG (row 175, ruling (1771), 5): true where the hang may be committed. Near the tree a
+ * click hung its ball hundreds of pixels away, or cut by the window's edge, and the visitor saw nothing of what the
+ * click did. Before the commit the page asks the scene where the named ball would be drawn, and refuses the hang
+ * where that ball's middle lies farther from the pointed place than its own radius and the band, where the window
+ * does not show it, or where it is not whole in the free part. Then nothing hangs and the page says its line; the
+ * ring under the mouse takes the same answer, so it stands only where a click would hang.
+ *
+ * It names no place and moves no ball: the scene alone says where a ball goes, and this only says no. Never in the
+ * film, where every hang is the film's own. A host that cannot say where a ball is drawn is not guarded.
+ */
+export function hangNear(q: HangAsk): boolean {
+  if (q.film || q.pointed === null || q.ball === undefined) return true;
+  if (q.ball === null || q.outside || !q.whole) return false;
+  const dx = q.ball.x - q.pointed.x;
+  const dy = q.ball.y - q.pointed.y;
+  const reach = q.ball.r + (q.band > 0 && Number.isFinite(q.band) ? q.band : 0);
+  return dx * dx + dy * dy <= reach * reach;
+}
+
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const storeOf = (): Store | null => {

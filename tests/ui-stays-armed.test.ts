@@ -32,7 +32,10 @@ describe('whether Move or Duplicate stays armed after its placing tap', () => {
 describe('the page keeps the rule', () => {
   it('neither tool is let go before its outcome is known', () => {
     expect(onPoint).toContain("      const o = applyMove(d, armed.from, at, ctx);\n      // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).\n      if (!staysArmed('move', o.at, false)) armed = null;");
-    expect(onPoint).toContain("      const o = applyHang(d, at, armed ? armed.like : brush, ctx);\n      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;");
+    // Row 175, ruling (1771), 5: the page's guard stands between the hang's answer and the tool: a hang it refuses
+    // is a tap that found no room, so the tool stays armed (tests/ui-hang-guard.test.ts).
+    expect(onPoint).toContain("      let o = applyHang(d, at, armed ? armed.like : brush, ctx);\n");
+    expect(onPoint).toContain("      if (o.at >= 0 && !mayHang(o.at, kind, pointed)) o = { ...o, at: -1 };\n      if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;");
     expect(onPoint).not.toContain('ctx);\n      armed = null;');
   });
   it('a placed ball is still let go of before the design changes, so the tool is not said to be off', () => {

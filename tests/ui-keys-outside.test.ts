@@ -139,12 +139,16 @@ describe('row 173, the page\'s lines as written', () => {
 
   it('the line of no free spot is reached from the keys\' hang: Enter asks onPoint, and onPoint says it where the hang takes no place', () => {
     const on = mount.indexOf('function onPoint(at: number)');
-    const hang = mount.indexOf('const o = applyHang(d, at, armed ? armed.like : brush, ctx);', on);
+    const asked = mount.indexOf('let o = applyHang(d, at, armed ? armed.like : brush, ctx);', on);
+    // Row 175, ruling (1771), 5: the page's guard of a hang stands right after the ask (tests/ui-hang-guard.test.ts).
+    const hang = mount.indexOf('if (o.at >= 0 && !mayHang(o.at, kind, pointed)) o = { ...o, at: -1 };', asked);
     const said = mount.indexOf('say(noPlaceWords(d, kind, -1, ctx));', hang);
     expect(on).toBeGreaterThan(0);
-    expect(hang).toBeGreaterThan(on);
+    expect(asked).toBeGreaterThan(on);
+    expect(hang).toBeGreaterThan(asked);
+    expect(hang - asked).toBeLessThan(400);
     expect(said).toBeGreaterThan(hang);
-    // Nothing but the hang's own outcome stands between the hang and the line.
+    // Nothing but the hang's own outcome stands between the guarded hang and the line.
     expect(mount.slice(hang, said)).toContain('} else if (o.at < 0) {');
     expect(said - hang).toBeLessThan(500);
     // Enter with the marker on a place asks the same onPoint a click asks.
