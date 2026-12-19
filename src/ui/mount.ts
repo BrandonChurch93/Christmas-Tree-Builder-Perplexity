@@ -320,6 +320,7 @@ export function mountUi(host: UiHost): Ui {
     dropFrame: (id) => cancelAnimationFrame(id),
     later: (run, ms) => window.setTimeout(run, ms),
     dropLater: (id) => window.clearTimeout(id),
+    drawn: () => !!host.film || Number(getComputedStyle(toast).opacity) >= 0.99,
   };
   let askFrom: HTMLElement | null = null;
 
