@@ -50,7 +50,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -929,9 +929,7 @@ export function mountUi(host: UiHost): Ui {
     const teach = says === null && teachAt === o.at && marker.hasAttribute('data-bare') ? (coarse ? copy.added.pressHungTouch : copy.added.pressHung) : null;
     if (teach !== null) {
       const word = $('.mk-word');
-      const w = win();
-      const free = freeArea(w.width, w.height);
-      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const room = wordRoom();
       const key = `${teach}|${rem}|${layout.layout}|${Math.round(room.right - room.left)}`;
       if (wordFor !== key) {
         word.textContent = teach;
@@ -962,9 +960,7 @@ export function mountUi(host: UiHost): Ui {
         wordSize = { width: word.offsetWidth, height: word.offsetHeight };
         $('#hint').toggleAttribute('data-ring', true);
       }
-      const w = win();
-      const free = freeArea(w.width, w.height);
-      const room = { left: free.left * w.width, top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+      const room = wordRoom();
       const at = wordPlace(p.x, p.y, r, rem, where, barSize, wordSize, room, controlBoxes());
       // Decisions (1499), 3 and (1505), 4: on a sheet the word stands at the foot of the picture, clear of the boughs
       // the next tap aims at; by the ring as before only where the armed ball itself is that low.
@@ -991,6 +987,20 @@ export function mountUi(host: UiHost): Ui {
     wordFor = '';
     $('.mk-word').hidden = true;
     $('#hint').removeAttribute('data-ring');
+  }
+
+  /**
+   * The room of the word by the ring (the line that teaches the press, the word of an armed Move or Copy): the
+   * picture's free box across, begun at the panel's drawn right edge where that lies further right (ruling (1643), 1;
+   * ./marker.ts, wordRoomLeft). On a sheet the panel lies under the picture, not beside it, and the film draws no
+   * such word: there the free box alone, as before.
+   */
+  function wordRoom(): ControlBox {
+    const w = win();
+    const free = freeArea(w.width, w.height);
+    const left = free.left * w.width;
+    const panel = host.film || layout.layout === 'sheet' ? null : $('#panel').getBoundingClientRect();
+    return { left: wordRoomLeft(left, panel && panel.width > 0 && panel.left <= left ? panel.right : null), top: 0, right: free.right * w.width, bottom: barRoom().bottom };
   }
 
   /** Where the bar of a chosen ornament may stand: the window, and on a sheet the picture above the sheet. */

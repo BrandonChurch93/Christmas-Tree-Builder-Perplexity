@@ -106,6 +106,18 @@ export function wordFits(width: number, room: Pick<Box, 'left' | 'right'>, rem: 
   return room.right - room.left >= width + 2 * WORD_EDGE_REM * rem;
 }
 
+/**
+ * The left edge of the room the word by the ring is kept in (ruling (1643), 1). The room began at the left edge of
+ * the picture's free box alone, and on a phone held on its side that edge lies under the panel (228 px where the
+ * panel ends at 329, at 844 by 390): the line under a first ball hung on the outer left boughs stood 12 px under
+ * the panel, its round end and its first letter cut by the panel's edge. So the room begins at the panel's drawn
+ * right edge where that lies further right. `panelRight` is null where no panel stands at the left of the picture
+ * (a sheet, photo mode, the film): there the free box alone speaks, as before.
+ */
+export function wordRoomLeft(freeLeft: number, panelRight: number | null): number {
+  return panelRight === null || !Number.isFinite(panelRight) ? freeLeft : Math.max(freeLeft, panelRight);
+}
+
 export function wordPlace(
   x: number,
   y: number,

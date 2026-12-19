@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { teachNext } from '../src/ui/first';
-import { footRow, markerPlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, type Box } from '../src/ui/marker';
+import { footRow, markerPlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
 
 const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
 const draw = mount.slice(mount.indexOf('  function drawMarker(): void {'), mount.indexOf('  function armedWords(): string | null {'));
@@ -127,5 +127,47 @@ describe('which form of the line a sheet takes', () => {
   it('never in the film: the film has no sheet word of this kind (the bar is never away there)', () => {
     expect(mount).toContain("const away = barAway(just !== null, just !== null && keyHung === just, keys, !!host.film);");
     expect(draw).toContain("teachAt === o.at && marker.hasAttribute('data-bare')");
+  });
+});
+
+// Ruling (1643), 1. A phone held on its side, 844 by 390, by touch, as measured on 5d169af3: the panel ends at 329 px,
+// the picture's free box begins at 228 px, the line is 278.2 px wide, and a first ball hung on the outer left boughs
+// stands at 455.9, 247.3. The line stood from 316.84: 12.16 px under the panel, its first letter cut.
+describe('the room of the word by the ring beside a panel', () => {
+  const rem14 = 14;
+  const line = { width: 278.2, height: 24 };
+  const PANEL_RIGHT = 329;
+  const FREE_LEFT = 228;
+  const ball = { x: 455.9, y: 247.3, r: 9.8 };
+  const placeOf = (x: number, y: number, r: number) => ({ under: false, barX: x, barY: y - r - 4, tagY: y + r + 4 });
+  const roomFrom = (left: number): Box => ({ left, top: 0, right: 844, bottom: 390 });
+  const stand = (x: number, left: number) => wordPlace(x, ball.y, ball.r, rem14, placeOf(x, ball.y, ball.r), { height: 0 }, line, roomFrom(left));
+
+  it('begins at the panel\'s drawn right edge where the free box begins under the panel, and nowhere else', () => {
+    expect(wordRoomLeft(FREE_LEFT, PANEL_RIGHT)).toBe(PANEL_RIGHT);
+    // A wide page: the free box begins right of the panel, and speaks as before.
+    expect(wordRoomLeft(520, 492)).toBe(520);
+    // No panel at the left of the picture (a sheet, photo mode, the film): the free box alone.
+    expect(wordRoomLeft(FREE_LEFT, null)).toBe(FREE_LEFT);
+    expect(wordRoomLeft(FREE_LEFT, Number.NaN)).toBe(FREE_LEFT);
+  });
+
+  it('the line stood under the panel in the old room and stands whole beside it in the new, with its edge', () => {
+    const was = stand(ball.x, FREE_LEFT);
+    expect(was.x - line.width / 2).toBeCloseTo(316.8, 1);
+    expect(was.x - line.width / 2).toBeLessThan(PANEL_RIGHT);
+    const is = stand(ball.x, wordRoomLeft(FREE_LEFT, PANEL_RIGHT));
+    expect(is.x - line.width / 2).toBeCloseTo(PANEL_RIGHT + WORD_EDGE_REM * rem14, 6);
+    expect(is.top).toBe(was.top);
+    // A ball further right keeps its line dead under it, as before.
+    expect(stand(600, wordRoomLeft(FREE_LEFT, PANEL_RIGHT))).toEqual(stand(600, FREE_LEFT));
+    expect(stand(600, FREE_LEFT).x).toBe(600);
+  });
+
+  it('the page makes that room for both words, from the panel as drawn, not on a sheet and not in the film', () => {
+    expect(draw.split('const room = wordRoom();').length).toBe(3);
+    expect(draw).not.toContain('left: free.left * w.width');
+    expect(mount).toContain("const panel = host.film || layout.layout === 'sheet' ? null : $('#panel').getBoundingClientRect();");
+    expect(mount).toContain('return { left: wordRoomLeft(left, panel && panel.width > 0 && panel.left <= left ? panel.right : null), top: 0, right: free.right * w.width, bottom: barRoom().bottom };');
   });
 });
