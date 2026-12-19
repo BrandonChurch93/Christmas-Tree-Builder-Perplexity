@@ -1124,7 +1124,8 @@ export function mountUi(host: UiHost): Ui {
       // Row 174 (ruling (1680), point 4 (c)): on the fir, with nothing to let go, the press that met no branch is
       // answered at the toast's place. The tap stays a half of a double tap, as before: it did nothing.
       // Ruling (1711), 4: over the fir is the scene's answer (its outline); the box stands in where it gives none.
-      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: () => host.firAt?.({ x, y }) ?? null, x, y, pointer: lastPointer }, copy.added);
+      // Ruling (1726), 4: a press beside the fir within one least touch size says the line too (./first.ts, nearRing).
+      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: (p) => host.firAt?.(p) ?? null, near: config.screens.minTouchPx, x, y, pointer: lastPointer }, copy.added);
       if (none !== null) say(none);
       return did;
     }

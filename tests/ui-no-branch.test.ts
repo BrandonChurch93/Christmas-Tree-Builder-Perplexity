@@ -6,7 +6,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
-import { noBranchWords, type NoBranchAsk } from '../src/ui/first';
+import raw from '../config/showcase.json';
+import { NEAR_STEP_PX, nearRing, noBranchWords, type NoBranchAsk } from '../src/ui/first';
 
 const words = copy.added;
 /** The scene's box of the tree in a window of 1440 by 900: made-up numbers, a box as the scene gives it. */
@@ -83,7 +84,7 @@ describe('row 174: the page asks the rule in onTree, and changes nothing else of
   });
 
   it('it is told the film, the step, whether the press let go, the scene\'s own box, its answer for the fir and the pointer of the press', () => {
-    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: () => host.firAt?.({ x, y }) ?? null, x, y, pointer: lastPointer }, copy.added);");
+    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: (p) => host.firAt?.(p) ?? null, near: config.screens.minTouchPx, x, y, pointer: lastPointer }, copy.added);");
   });
 
   it('the line goes to the toast, which has its clock and is spoken', () => {
@@ -185,5 +186,135 @@ describe('ruling (1711), 4: over the fir is the scene\'s answer; the box stands 
     expect(host.length).toBeGreaterThan(100);
     expect(host).not.toMatch(/firAt|treeBox|pick|outside/);
     expect(film).not.toContain('firAt');
+  });
+});
+
+// Ruling (1726), 4. A ball hangs only within the scene's reach of a seat, so a press a little off the fir's edge hung
+// nothing and, since the outline, was told nothing (the walk of the 79th at 1024 by 768: 841, 367, the page's
+// number). A press beside the fir within one least touch size now says the line; farther out it says nothing. The
+// page asks the scene's own question at a ring of points round the press; it keeps no outline. The firs here are
+// stand-ins: made-up shapes in a window of 1440 by 900.
+describe('ruling (1726), 4: a near miss speaks; the far corner stays silent', () => {
+  const near = (raw as unknown as { screens: { minTouchPx: number } }).screens.minTouchPx;
+  /** A stand-in for the scene's answer that counts its asks. */
+  const scene = (over: (x: number, y: number) => boolean): { fir: (at: { x: number; y: number }) => boolean; asks: () => number } => {
+    let n = 0;
+    return { fir: (at) => ((n += 1), over(at.x, at.y)), asks: () => n };
+  };
+  /** The edge of a bough: the fir fills the box left of x = 700. */
+  const bough = (x: number, y: number): boolean => x >= box.left && x <= 700 && y >= box.top && y <= box.bottom;
+  /** A leader 3 px wide: from its tip at y = 430 down to the foot of the box. */
+  const leader = (x: number, y: number): boolean => x >= 849 && x <= 852 && y >= 430 && y <= box.bottom;
+
+  it('the band is the least touch size of the config, 44 px, and the page hands it with the scene\'s question', () => {
+    expect(near).toBe(44);
+    expect(mount).toContain('fir: (p) => host.firAt?.(p) ?? null, near: config.screens.minTouchPx, x, y,');
+    // No number of the band in the interface's rule: it is handed in.
+    const first = readFileSync(new URL('../src/ui/first.ts', import.meta.url), 'utf8');
+    const rule = first.slice(first.indexOf('export function noBranchWords('), first.indexOf('type Store = '));
+    expect(rule).not.toMatch(/\b44\b|minTouchPx/);
+  });
+
+  it('a press beside the fir within the band says the line, by mouse and by touch; one beyond it says nothing', () => {
+    for (const d of [1, 10, 30, 43]) {
+      expect(noBranchWords(press({ x: 700 + d, fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranch);
+      expect(noBranchWords(press({ x: 700 + d, pointer: 'touch', fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranchTouch);
+      expect(noBranchWords(press({ x: 700 + d, pointer: 'pen', fir: scene(bough).fir, near }), words), `${d} px`).toBe(words.noBranchTouch);
+    }
+    for (const d of [45, 60, 200]) {
+      for (const pointer of ['mouse', 'touch', 'pen']) expect(noBranchWords(press({ x: 700 + d, pointer, fir: scene(bough).fir, near }), words), `${d} px`).toBeNull();
+    }
+    // Without the band it is as it stood: beside the fir is silent.
+    expect(noBranchWords(press({ x: 730, fir: scene(bough).fir }), words)).toBeNull();
+    expect(noBranchWords(press({ x: 730, fir: scene(bough).fir, near: 0 }), words)).toBeNull();
+    // Over the fir the scene is asked once, as before; beside a bough the answer comes within a few asks.
+    const on = scene(bough);
+    expect(noBranchWords(press({ x: 690, fir: on.fir, near }), words)).toBe(words.noBranch);
+    expect(on.asks()).toBe(1);
+    const beside = scene(bough);
+    expect(noBranchWords(press({ x: 730, fir: beside.fir, near }), words)).toBe(words.noBranch);
+    expect(beside.asks()).toBeLessThanOrEqual(6);
+  });
+
+  it('a press beside a thin part, a leader 3 px wide, speaks anywhere within the band: it does not fall between the points', () => {
+    // Beside its length, left and right, every half pixel of the band and at heights that are no round numbers.
+    for (const y of [500, 571.3, 640.7, 777]) {
+      for (let d = 0.5; d <= 43; d += 0.5) {
+        expect(noBranchWords(press({ x: 852 + d, y, fir: scene(leader).fir, near }), words), `right ${d} at ${y}`).toBe(words.noBranch);
+        expect(noBranchWords(press({ x: 849 - d, y, pointer: 'touch', fir: scene(leader).fir, near }), words), `left ${d} at ${y}`).toBe(words.noBranchTouch);
+      }
+    }
+    // Over and beside its tip, where it ends inside the ring.
+    for (const [x, y] of [[850.5, 400], [870, 420], [830, 410], [850.5, 387], [880, 432]] as const) {
+      expect(Math.hypot(Math.max(849 - x, 0, x - 852), Math.max(430 - y, 0))).toBeLessThan(near);
+      expect(noBranchWords(press({ x, y, fir: scene(leader).fir, near }), words), `${x}, ${y}`).toBe(words.noBranch);
+    }
+    // Beyond the band it is silent.
+    expect(noBranchWords(press({ x: 852 + 45, y: 600, fir: scene(leader).fir, near }), words)).toBeNull();
+    expect(noBranchWords(press({ x: 850.5, y: 430 - 45, fir: scene(leader).fir, near }), words)).toBeNull();
+  });
+
+  it('the far corner is silent: in the box at its corner after the whole ring, and beyond the box\'s band without an ask of the ring', () => {
+    // A fir narrow at its top: the upper corners of the box are far from it.
+    const cone = (x: number, y: number): boolean => y >= box.top && y <= box.bottom && Math.abs(x - 850) <= ((y - box.top) / (box.bottom - box.top)) * 330;
+    for (const pointer of ['mouse', 'touch']) {
+      const corner = scene(cone);
+      expect(noBranchWords(press({ x: box.left + 3, y: box.top + 3, pointer, fir: corner.fir, near }), words)).toBeNull();
+      expect(corner.asks()).toBe(1 + nearRing(0, 0, near).length);
+      const far = scene(cone);
+      expect(noBranchWords(press({ x: box.left - near - 1, y: 450, pointer, fir: far.fir, near }), words)).toBeNull();
+      expect(noBranchWords(press({ x: 850, y: box.bottom + near + 1, pointer, fir: far.fir, near }), words)).toBeNull();
+      expect(far.asks()).toBe(2);
+    }
+    // Beside the cone's slope within the band it speaks; the same height at the box's edge does not.
+    expect(noBranchWords(press({ x: 850 + 165 + 30, y: 450, fir: scene(cone).fir, near }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ x: box.right - 3, y: 450, fir: scene(cone).fir, near }), words)).toBeNull();
+    // A scene with no box: the ring is asked, and the far press is silent after it.
+    const bare = scene(cone);
+    expect(noBranchWords(press({ x: 40, y: 40, box: null, fir: bare.fir, near }), words)).toBeNull();
+    expect(bare.asks()).toBe(1 + nearRing(0, 0, near).length);
+  });
+
+  it('null falls back to the box as today: no band is laid round the box, and the ring is not asked', () => {
+    let asks = 0;
+    const fir = (): null => ((asks += 1), null);
+    expect(noBranchWords(press({ fir, near }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir, near, pointer: 'touch' }), words)).toBe(words.noBranchTouch);
+    expect(noBranchWords(press({ fir, near, x: box.left + 3, y: box.top + 3 }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir, near, x: box.left - 1 }), words)).toBeNull();
+    expect(noBranchWords(press({ fir, near, x: box.left - 10 }), words)).toBeNull();
+    expect(noBranchWords(press({ fir, near, box: null }), words)).toBeNull();
+    expect(asks).toBe(6);
+    expect(noBranchWords(press({ near, x: box.left - 10 }), words)).toBeNull();
+    expect(noBranchWords(press({ near }), words)).toBe(words.noBranch);
+  });
+
+  it('a held press, another step and the film are silent and ask nothing, band or no band', () => {
+    const s = scene(bough);
+    expect(noBranchWords(press({ x: 730, fir: s.fir, near, film: true }), words)).toBeNull();
+    expect(noBranchWords(press({ x: 730, fir: s.fir, near, held: true }), words)).toBeNull();
+    for (const step of ['Tree', 'Lights', 'Garland', 'Topper', 'Room', 'Share', '']) expect(noBranchWords(press({ x: 730, fir: s.fir, near, step }), words)).toBeNull();
+    expect(s.asks()).toBe(0);
+  });
+
+  it('the ring: 93 points at 44 px, each at the band\'s reach, no two neighbours more than 3 px apart, none twice', () => {
+    expect(NEAR_STEP_PX).toBe(3);
+    const ring = nearRing(100, 200, near);
+    expect(ring.length).toBe(93);
+    for (const p of ring) expect(Math.hypot(p.x - 100, p.y - 200)).toBeCloseTo(near, 9);
+    const angles = ring.map((p) => Math.atan2(p.y - 200, p.x - 100)).sort((a, b) => a - b);
+    for (let i = 0; i < angles.length; i += 1) {
+      const next = i + 1 < angles.length ? angles[i + 1]! : angles[0]! + 2 * Math.PI;
+      expect((next - angles[i]!) * near).toBeGreaterThan(1e-6);
+      expect((next - angles[i]!) * near).toBeLessThanOrEqual(NEAR_STEP_PX);
+    }
+    // The order spreads: the first four lie in four different quarters of the ring's round.
+    const quarter = (p: { x: number; y: number }): number => Math.floor(((Math.atan2(p.y - 200, p.x - 100) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 2));
+    expect(new Set(ring.slice(0, 4).map(quarter)).size).toBeGreaterThanOrEqual(3);
+    // No ring without a reach or a place.
+    expect(nearRing(100, 200, 0)).toEqual([]);
+    expect(nearRing(100, 200, -5)).toEqual([]);
+    expect(nearRing(Number.NaN, 200, near)).toEqual([]);
+    expect(nearRing(100, 200, Number.POSITIVE_INFINITY)).toEqual([]);
   });
 });
