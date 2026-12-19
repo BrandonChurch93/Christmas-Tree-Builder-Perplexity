@@ -43,6 +43,19 @@ export function tileRow(rows: readonly TileRow[], ask: TileAsk): TileRow | null 
   return best;
 }
 
+/**
+ * The colour a design's picture was made in, by its name, or null where the row names none: a row that names its
+ * colour is that colour's own picture; a row for every colour says the look it was drawn in (finish, then colour).
+ * A swatch's row is no design's picture. Ruling (1730), 6: the drawn shape under a picture that is shown as drawn
+ * is drawn in this colour, not the brush's (src/ui/steps.ts).
+ */
+export function tileDrawnColour(row: TileRow): string | null {
+  if (row.design === '') return null;
+  if (row.colour !== '') return row.colour;
+  const at = row.drawn.indexOf(', ');
+  return at < 0 || at + 2 >= row.drawn.length ? null : row.drawn.slice(at + 2);
+}
+
 /** The share of a picture under its waist, in hundredths of a per cent: what the cap's showing is cut away by, from the foot. */
 export const capUnder = (waist: number, px: number): number => Math.round((1 - waist / px) * 10000) / 100;
 
