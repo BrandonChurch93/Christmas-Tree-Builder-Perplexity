@@ -99,7 +99,7 @@ describe('the page says it', () => {
   const onPoint = mount.slice(a, mount.indexOf('\n  }\n', a));
   it('after a move that found no place, for the ball that was carried', () => {
     expect(a).toBeGreaterThan(-1);
-    expect(onPoint).toContain('      const from = armed.from;\n      const o = applyMove(d, armed.from, at, ctx);');
+    expect(onPoint).toContain('      const from = armed.from;\n      let o = applyMove(d, armed.from, at, ctx);');
     expect(onPoint).toContain('        say(noPlaceWords(d, null, from, ctx));');
   });
   it('after a hang or a copy that found no place, for the ball that was to hang', () => {

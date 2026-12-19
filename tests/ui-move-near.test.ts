@@ -11,6 +11,7 @@
 // WHAT IS MEASURED: the page's own numbers (the scene's placeDrawn), not drawn pixels. Whether the line is said
 // where a near place could take the ball is counted in no case here: that is the scene's rule (A), held for the
 // hang by the gate.
+import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
@@ -19,10 +20,11 @@ import { wheeled } from '../src/app/gestures';
 import { openingView, type View } from '../src/app/view';
 import { createBlockout } from '../src/scenes/blockout';
 import { landingOf } from '../src/scenes/landing';
-import type { WouldHang } from '../src/scenes/pointing';
+import { outOfFree, type WouldHang } from '../src/scenes/pointing';
 import { firstView } from '../src/scenes/themes';
 import { applyMove, noPlaceWords } from '../src/ui/actions';
 import { copy } from '../src/ui/copy';
+import { hangNear, hangWhole } from '../src/ui/first';
 import { freeArea } from '../src/ui/layout';
 import { setLook } from '../src/core/lookSettings';
 import { setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
@@ -109,14 +111,29 @@ describe('row 175, the Move: a moved ball lands near the pointed place and whole
   };
   const taken = (at: number): boolean => design.ornaments.some((o) => o.at === at);
 
+  /**
+   * THE PAGE'S GUARD, composed as the page composes it (src/ui/mount.ts, mayHang), for the ball that moves: the
+   * ball the scene would draw on the place, the band, the scene's answer of outside, whole by the scene's question
+   * of the layout's box.
+   */
+  const guard = (c: Case, place: number, px: number, py: number): boolean => {
+    const ball = scene.placeDrawn!(place, would);
+    const sight = { free: freeArea(c.width, c.height), window: { width: c.width, height: c.height } };
+    return hangNear({ film: false, pointed: { x: px, y: py }, ball, band: BAND, outside: scene.outside!(place, would), whole: ball !== null && hangWhole(ball, (x, y) => outOfFree(sight, x, y)) });
+  };
+
   /** THE ASK of a click with Move armed, as the page makes it: the place the ball moves to, -1 where the page says its line, null where no move is asked. */
-  const moveAsk = (_c: Case, x: number, y: number): number | null => {
+  const moveAsk = (c: Case, x: number, y: number): number | null => {
     const at = scene.pick!(x, y);
     if (at === null || taken(at)) return null;
-    return applyMove(design, moved.at, at, ctx).at;
+    const to = applyMove(design, moved.at, at, ctx).at;
+    return to >= 0 && !guard(c, to, x, y) ? -1 : to;
   };
-  /** THE RING under the mouse with Move armed, as the page asks it (mount.ts, drawLand). */
-  const ringAsk = (_c: Case, x: number, y: number): number | null => landingOf(design, scene.pick!(x, y), null, moved.at, cat, config.seed);
+  /** THE RING under the mouse with Move armed, as the page asks it (mount.ts, drawLand): the landing, then the same guard before it is drawn. */
+  const ringAsk = (c: Case, x: number, y: number): number | null => {
+    const land = landingOf(design, scene.pick!(x, y), null, moved.at, cat, config.seed);
+    return land !== null && !taken(land) && !guard(c, land, x, y) ? null : land;
+  };
 
   /** THE RULE: the ball as it is drawn lies within its radius and the band of the pointed place, and whole in the free part. */
   const judge = (c: Case, ball: { x: number; y: number; r: number } | null, px: number, py: number): { by: number; far: boolean; cut: boolean } => {
@@ -178,5 +195,10 @@ describe('row 175, the Move: a moved ball lands near the pointed place and whole
 
   it('the line the page says where nothing moves is the line of the hang, while the ball has its own place', () => {
     expect(noPlaceWords(design, null, moved.at, ctx)).toBe(copy.added.noneHere);
+    // The guard this file composes is the one the page calls for a Move: at the click and at the ring.
+    const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
+    expect(mount).toContain('if (o.at >= 0 && carried && !mayHang(o.at, carried, pointed)) o = { ...o, at: -1 };');
+    expect(mount).toContain('if (p && !kind && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, will, landPointer)) p = null;');
+    expect(mount).toContain('say(noPlaceWords(d, null, from, ctx));');
   });
 });
