@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Tree Builder: how it's made</title>
+<meta name="description" content="The film of the Christmas Tree Builder, and how the app and the film were made: the pictures aimed at, the first rough room, and what changed on the way.">
+<meta name="theme-color" content="#0B0907">
+<link rel="preload" href="fonts/Satoshi-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Boska-300.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+<a class="skip" href="#top">Skip to the film</a>
+<nav id="rail" aria-label="Parts of this page">
+<p class="r-head">Christmas Tree Builder</p>
+<ul>
+<li><a href="#top" class="on" aria-current="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/></svg><span>Film</span></a></li>
+<li><a href="#what"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg><span>Plan</span></a></li>
+<li><a href="#fir"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m17 14 3 3.3a1 1 0 0 1-.7 1.7H4.7a1 1 0 0 1-.7-1.7L7 14h-.3a1 1 0 0 1-.7-1.7L9 9h-.2A1 1 0 0 1 8 7.3L12 3l4 4.3a1 1 0 0 1-.8 1.7H15l3 3.3a1 1 0 0 1-.7 1.7z"/><path d="M12 22v-3"/></svg><span>Tree</span></a></li>
+<li><a href="#room"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg><span>Room</span></a></li>
+<li><a href="#lights"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>Lights</span></a></li>
+<li><a href="#ornaments"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 13a8 8 0 1 0 16 0a8 8 0 1 0 -16 0"/><path d="M11 5l1 -2l1 2"/><path d="M4.512 10.161c2.496 -1.105 4.992 -.825 7.488 .839c2.627 1.752 5.255 1.97 7.882 .653"/><path d="M4.315 15.252c2.561 -1.21 5.123 -.96 7.685 .748c2.293 1.528 4.585 1.889 6.878 1.081"/></svg><span>Ornaments</span></a></li>
+<li><a href="#interface"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Interface</span></a></li>
+</ul>
+</nav>
+<main>
+<div class="wrap">
+
+<section id="top" aria-labelledby="h-top">
+<p class="strip"><span>Christmas Tree Builder</span><span>How it's made</span></p>
+<div class="player" id="player" data-state="paused">
+<div class="screen">
+<video id="film" playsinline preload="none" poster="film/poster.jpg" data-src="film/christmas-tree-builder-film-1920x1080.mp4" data-bytes="5294509" aria-label="The film of the Christmas Tree Builder, with music"></video>
+<button class="go" id="go" type="button" aria-label="Play the film"><i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6 3.5v17L20.5 12z"/></svg></i></button>
+</div>
+<div class="bar">
+<button class="ib" id="play" type="button" aria-label="Play the film" disabled><svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6 3.5v17L20.5 12z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" hidden><path d="M5.5 4h4.5v16H5.5zM14 4h4.5v16H14z"/></svg></button>
+<span class="clock" id="clock">0:00 / 0:00</span>
+<label class="sld"><input id="pos" type="range" min="0" max="1000" step="1" value="0" aria-label="Place in the film" disabled></label>
+<button class="sound" id="sound" type="button" aria-pressed="true"><span>Sound</span><i class="switch"></i></button>
+</div>
+<p class="load" id="load" role="status"></p>
+</div>
+<div class="intro">
+<div>
+<h1 id="h-top">Decorate Your Tree</h1>
+<p class="lede">A page where you dress a Fraser fir by the fire, and a film of that page. Below is how both were made: the pictures we aimed at, the first rough room, and what changed on the way.</p>
+</div>
+<p class="acts"><a class="btn pri" id="live" href="__LIVE_APP_URL__" target="_blank" rel="noopener noreferrer">Open the live app</a><a class="btn sec" href="#making">How the film was made</a></p>
+</div>
+</section>
+
+<section class="part" id="what" aria-labelledby="h-what">
+<header>
+<h2 id="h-what">One fir, one room, six steps</h2>
+<p class="meta">Fraser Fir · 7.5 ft · Fireside Living Room</p>
+<p>The app shows one tree in one room: a Fraser fir, 7.5 ft tall, in a living room with a fire lit and snow at the window. You dress it in six steps: Lights, Ornaments, Garland, Topper, Base, Room. A drag turns the tree, a pinch or the wheel brings it nearer, and a tap on a branch hangs a ball there.</p>
+<p>Everything in the room has its real size, in metres. The fir stands 2.29 m. A medium ball is 67 mm across, a micro bulb 5 mm. The film was drawn frame by frame from the same fir, room and lights.</p>
+</header>
+<figure class="shot wide"><img src="img/live-laptop.jpg" width="1440" height="900" alt="The app at laptop size: the Lights step open on a glass panel at the left, the lit fir beside the fireplace, snow at the window." loading="lazy" decoding="async"><figcaption>The app as it opens at laptop size: the lit fir with 72 balls and 800 lights.</figcaption></figure></section>
+
+<section class="part" id="agreed" aria-labelledby="h-agreed">
+<header>
+<h2 id="h-agreed">The pictures we aimed at</h2>
+<p class="meta">Agreed Dec 10, 2026</p>
+<p>Before anything was built, the look was settled in pictures: the room dressed, the fir bare, the lights alone, the lamps out, the room mirrored in a gold ball, and the screens of the interface. Once agreed they were never edited or replaced. The steps below were set beside them, side by side.</p>
+</header>
+<div class="row lead"><figure class="shot"><img src="img/ref-room.jpg" width="1600" height="893" alt="The agreed picture of the room: a stone fireplace with a fire, dark bookshelves, a lit and dressed fir, a window with snow, a leather armchair." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The fireside living room, dressed.</figcaption></figure><figure class="shot"><img src="img/ref-fir.jpg" width="760" height="1018" alt="The agreed picture of the fir alone, bare, on a grey ground." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The fir alone.</figcaption></figure></div><div class="row c3"><figure class="shot"><img src="img/ref-bare.jpg" width="760" height="424" alt="The agreed room with the fir bare." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>Bare.</figcaption></figure><figure class="shot"><img src="img/ref-lights.jpg" width="760" height="424" alt="The agreed room with the fir wearing lights only." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>Lights only.</figcaption></figure><figure class="shot"><img src="img/ref-out.jpg" width="760" height="424" alt="The agreed room with its lamps out: the fire low, the tree the brightest thing." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The lamps out.</figcaption></figure></div></section>
+
+<section class="part" id="standins" aria-labelledby="h-standins">
+<header>
+<h2 id="h-standins">From stand-ins to the real thing</h2>
+<p>The first room was plain boxes: a grey chimney, a yellow square for the fire, a blue one for the window, a fir of flat tiers. The interface was built over it at desktop and phone size, and the film's first shots were drawn in it. Then each stand-in gave way to the real thing, one at a time.</p>
+</header>
+<div class="row c2"><figure class="shot"><img src="img/standin-room.jpg" width="1160" height="652" alt="The first room: grey boxes for the chimney and the walls, a yellow square for the fire, a fir of flat tiers with small lights." loading="lazy" decoding="async"><figcaption>The stand-in room.</figcaption></figure><figure class="shot"><img src="img/standin-dressed.jpg" width="1160" height="652" alt="The same stand-in room with the fir dressed: red balls, a bead garland, a gold topper, a skirt and gifts." loading="lazy" decoding="async"><figcaption>The stand-in fir, dressed.</figcaption></figure></div><div class="row lead"><figure class="shot"><img src="img/standin-ui.jpg" width="1160" height="652" alt="The interface over the stand-in room at desktop size: the Lights step open, with blurred tiles in place of pictures." loading="lazy" decoding="async"><figcaption>The interface over the stand-ins, at desktop size.</figcaption></figure><figure class="shot fit"><img src="img/standin-phone.jpg" width="390" height="844" alt="The interface over the stand-in room at phone size: the Ornaments sheet at the foot." loading="lazy" decoding="async"><figcaption>And at phone size.</figcaption></figure></div></section>
+
+<section class="part" id="fir" aria-labelledby="h-fir">
+<header>
+<h2 id="h-fir">The fir</h2>
+<p class="meta">Fraser Fir · 7.5 ft</p>
+<p>The agreed fir is open: you see between its tiers to the trunk. The built one was set beside it bare, on a grey ground, as its shape changed.</p>
+</header>
+<div class="row c3 tall"><figure class="shot"><img src="img/fir-ref.jpg" width="475" height="870" alt="The agreed fir: open tiers, a thin leader at the top." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>Open, with a thin leader.</figcaption></figure><figure class="shot"><img src="img/fir-before.jpg" width="475" height="870" alt="The built fir before the mend: a dense grey green shape with a bare stick at its top." loading="lazy" decoding="async"><figcaption><b>Before</b>The crown ends in a bare stick.</figcaption></figure><figure class="shot"><img src="img/fir-after.jpg" width="475" height="870" alt="The built fir after the mend: the crown is one cone with needles up the leader." loading="lazy" decoding="async"><figcaption><b>After</b>The crown one cone, with a needled leader. Still grey green and closed where the agreed fir is open.</figcaption></figure></div><div class="row c3 tall"><figure class="shot"><img src="img/fir-top-ref.jpg" width="534" height="715" alt="The top of the agreed fir, close." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The top.</figcaption></figure><figure class="shot"><img src="img/fir-top-before.jpg" width="533" height="715" alt="The top of the built fir before: thin shoots at odd angles." loading="lazy" decoding="async"><figcaption><b>Before</b>The shoots as they first grew.</figcaption></figure><figure class="shot"><img src="img/fir-top-after.jpg" width="533" height="715" alt="The top of the built fir after: the shoots set in order round the leader." loading="lazy" decoding="async"><figcaption><b>After</b>The shoots in order. A fuller top, yet still sticks with comb needles and no buds.</figcaption></figure></div><h3>Seen close</h3>
+<div class="prose"><p>The film opens close on two lit lamps among the needles, and the app lets you come as near as 4.0x. So the fir had to hold up close, not only from across the room. Close in, the stems read as bare red wood between the needles. They were painted darker.</p></div>
+<div class="row c2 narrow"><figure class="shot"><img src="img/fir-stems-before.jpg" width="530" height="621" alt="Fir stems seen close before: pale red brown wood between green needles." loading="lazy" decoding="async"><figcaption><b>Before</b>The stems, close.</figcaption></figure><figure class="shot"><img src="img/fir-stems-after.jpg" width="526" height="621" alt="Fir stems seen close after: darker stems under the needles." loading="lazy" decoding="async"><figcaption><b>After</b>With the darker paint that was kept.</figcaption></figure></div><figure class="shot wide"><img src="img/fir-near.jpg" width="1440" height="900" alt="The live app at its nearest view: needles on dark stems, a gold ball on its hook and three lit lamps." loading="lazy" decoding="async"><figcaption>The live app at its nearest view, 4.0x, at rest: needles on dark stems, a gold ball and three lit lamps.</figcaption></figure></section>
+
+<section class="part" id="room" aria-labelledby="h-room">
+<header>
+<h2 id="h-room">The room</h2>
+<p class="meta">Fireside Living Room</p>
+<p>The room was built part by part against the agreed picture, and most parts were looked at twice: with the lamps on and with the lamps out, since one press in the app puts them out.</p>
+</header>
+<h3>The hearth</h3>
+<div class="row c3"><figure class="shot"><img src="img/hearth-ref.jpg" width="533" height="443" alt="The agreed hearth: logs burning in a brick firebox that glows orange." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The firebox glows.</figcaption></figure><figure class="shot"><img src="img/hearth-before.jpg" width="533" height="443" alt="The built hearth before: flames in a brick firebox." loading="lazy" decoding="async"><figcaption><b>Before</b>Before the firebox had a light of its own.</figcaption></figure><figure class="shot"><img src="img/hearth-after.jpg" width="534" height="443" alt="The built hearth after: the firebox lit by its own fire." loading="lazy" decoding="async"><figcaption><b>After</b>The firebox with its own light.</figcaption></figure></div><h3>The window</h3>
+<div class="row c3 tall"><figure class="shot"><img src="img/window-ref.jpg" width="370" height="760" alt="The agreed window: two sashes with thin bars, deep blue night and snow." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>Two sashes, thin bars, deep night.</figcaption></figure><figure class="shot"><img src="img/window-before.jpg" width="472" height="760" alt="The built window before: one grid of thick bars." loading="lazy" decoding="async"><figcaption><b>Before</b>One grid of thick bars.</figcaption></figure><figure class="shot"><img src="img/window-after.jpg" width="472" height="760" alt="The built window after: two sashes with thin bars." loading="lazy" decoding="async"><figcaption><b>After</b>Two sashes with thin bars. The night still an even blue, with no tree mirrored in the glass.</figcaption></figure></div><h3>The floor under the tree</h3>
+<div class="row c3"><figure class="shot"><img src="img/floor-ref.jpg" width="533" height="181" alt="The agreed floor under the tree: dark boards that gleam with the tree and the fire." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The boards gleam.</figcaption></figure><figure class="shot"><img src="img/floor-before.jpg" width="533" height="181" alt="The built floor before: a pale pool of light on the boards." loading="lazy" decoding="async"><figcaption><b>Before</b>A pale pool on the boards.</figcaption></figure><figure class="shot"><img src="img/floor-after.jpg" width="533" height="181" alt="The built floor after: the boards take a share of the gleam of the tree." loading="lazy" decoding="async"><figcaption><b>After</b>The boards take a share of the tree's gleam. The pale pool is gone.</figcaption></figure></div></section>
+
+<section class="part" id="lights" aria-labelledby="h-lights">
+<header>
+<h2 id="h-lights">The lights</h2>
+<p>The first strand was bulbs alone: 750 points on a fir that stayed dark. The second let each bulb light the needles, the wood and the wire around it, and the fir was lit by its own bulbs at last. Then the strand was laid anew so that the bulbs climb the whole height.</p>
+</header>
+<div class="row c3 tall"><figure class="shot"><img src="img/lights-ref.jpg" width="531" height="739" alt="The agreed fir with lights only, warm white, in the room." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>Lights only.</figcaption></figure><figure class="shot"><img src="img/lights-first.jpg" width="530" height="739" alt="The first strand: small points of light on a fir that is almost black." loading="lazy" decoding="async"><figcaption><b>Before</b>750 micro bulbs that light nothing but themselves.</figcaption></figure><figure class="shot"><img src="img/lights-second.jpg" width="530" height="739" alt="The second trial: the fir lit by its bulbs, pale and in bands." loading="lazy" decoding="async"><figcaption><b>After</b>Their light on the needles. Pale straw, in bands, and soft.</figcaption></figure></div><div class="row c2 tall narrow"><figure class="shot"><img src="img/lights-lay-before.jpg" width="533" height="744" alt="The fir with 750 bulbs before the strand was laid anew." loading="lazy" decoding="async"><figcaption><b>Before</b>The strand as first laid.</figcaption></figure><figure class="shot"><img src="img/lights-lay-after.jpg" width="534" height="744" alt="The fir with 750 bulbs after the new lay: lights up the whole height." loading="lazy" decoding="async"><figcaption><b>After</b>Laid anew: bulbs up the whole height, though still in strings.</figcaption></figure></div></section>
+
+<section class="part" id="ornaments" aria-labelledby="h-ornaments">
+<header>
+<h2 id="h-ornaments">The ornaments</h2>
+<p>One agreed picture asks the most of a ball: the whole room, small and curved, in gold. The film pushes in on that ball.</p>
+</header>
+<div class="row c3"><figure class="shot"><img src="img/ref-ball.jpg" width="1160" height="647" alt="The agreed close view: a gold ball on a fir twig with the room, the fire and the tree mirrored in it." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The room in a gold ball.</figcaption></figure><figure class="shot"><img src="img/ball-first-a.jpg" width="900" height="507" alt="The first built gold ball in the film&#x27;s shot: a gold blur with round spots, no room to be read in it." loading="lazy" decoding="async"><figcaption><b>Before</b>First try. No room reads in the ball.</figcaption></figure><figure class="shot"><img src="img/ball-first-b.jpg" width="900" height="507" alt="The same shot some frames earlier: the lamps out of focus are hard six sided discs." loading="lazy" decoding="async"><figcaption><b>Before</b>And the lamps before it are hard six sided discs.</figcaption></figure></div><div class="row c2 narrow"><figure class="shot"><img src="img/ball-before.jpg" width="760" height="876" alt="The gold ball whole in the fir before: the room curved in the gold." loading="lazy" decoding="async"><figcaption><b>Before</b>The ball whole in the fir: the room curves in the gold.</figcaption></figure><figure class="shot"><img src="img/ball-after.jpg" width="760" height="876" alt="The gold ball whole in the fir after the focus was changed." loading="lazy" decoding="async"><figcaption><b>After</b>After a change to the focus.</figcaption></figure></div><div class="row c2"><figure class="shot"><img src="img/ball-arc-before.jpg" width="1100" height="300" alt="The lower half of the gold ball at the film&#x27;s own pixels: a hard arc across the mirrored floor." loading="lazy" decoding="async"><figcaption><b>Before</b>The lower half at the film's own pixels: a hard arc.</figcaption></figure><figure class="shot"><img src="img/ball-arc-after.jpg" width="1100" height="300" alt="The same place after: the arc gone." loading="lazy" decoding="async"><figcaption><b>After</b>The arc gone.</figcaption></figure></div><h3>Hanging one</h3>
+<div class="prose"><p>A ball hangs from a twig, not from the pointer. So under a mouse the app draws a white ring with a hook where a click would hang the ball. When that place is not by the pointer, a dotted line joins the two.</p></div>
+<div class="row c2 narrow"><figure class="shot"><img src="img/ring-near.jpg" width="460" height="336" alt="The ring under a mouse, near: a white ring with a hook beside the pointer." loading="lazy" decoding="async"><figcaption>Near: the place is by the pointer.</figcaption></figure><figure class="shot"><img src="img/ring-far.jpg" width="460" height="336" alt="The ring under a mouse, far: a dotted line from the pointer to the ring." loading="lazy" decoding="async"><figcaption>Far: a dotted line to the place.</figcaption></figure></div><figure class="shot wide"><img src="img/live-ornaments.jpg" width="1440" height="900" alt="The live app at laptop size on the Ornaments step: four glass designs as photographs, finishes, colours and sizes, and a Burgundy ball just hung in its ring." loading="lazy" decoding="async"><figcaption>The live app, Ornaments step: a Burgundy ball hung by a click, 74 on the tree.</figcaption></figure></section>
+
+<section class="part" id="interface" aria-labelledby="h-interface">
+<header>
+<h2 id="h-interface">The interface and its design system</h2>
+<p>The interface was agreed as pictures too, at desktop, laptop, tablet and phone sizes, then built to match: dark glass over the room, cream ink, one gold.</p>
+</header>
+<div class="row c2"><figure class="shot"><img src="img/ref-ui-desktop.jpg" width="1160" height="652" alt="The agreed Lights step at desktop size: a glass panel at the left with a rail of eight steps." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The Lights step, as agreed.</figcaption></figure><figure class="shot"><img src="img/live-laptop.jpg" width="1440" height="900" alt="The built Lights step at laptop size: the same panel with a rail of six steps." loading="lazy" decoding="async"><figcaption>As built.</figcaption></figure></div><div class="why"><b>Why six steps and not eight</b><p>The agreed screens show eight steps. The released app offers only what is real: one tree and one room, and no stand-in. So the Themes and Tree steps are not shown, and six remain.</p></div>
+<div class="row c2"><figure class="shot"><img src="img/tiles-before.jpg" width="795" height="496" alt="The Ornaments step before: the tiles are flat red marks and the Shaped row is cut off." loading="lazy" decoding="async"><figcaption><b>Before</b>Tiles as flat red marks, the Shaped row a sliver.</figcaption></figure><figure class="shot"><img src="img/tiles-after.jpg" width="795" height="496" alt="The Ornaments step after: the tiles are photographs of the ornaments, Glass and Shaped are two pills, and zoom buttons stand at the foot." loading="lazy" decoding="async"><figcaption><b>After</b>Photographs on the tiles, Glass and Shaped as two pills, four tiles whole, zoom buttons.</figcaption></figure></div><h3>Color</h3>
+<div class="sw-grid">
+<div class="chip-c" style="--c:#F4ECDD"><i></i><span>Ink</span><small>#F4ECDD</small></div>
+<div class="chip-c" style="--c:#FFFBF0"><i></i><span>Glow</span><small>#FFFBF0, the heart of a lit bulb</small></div>
+<div class="chip-c" style="--c:#D9AE6A"><i></i><span>Gold</span><small>#D9AE6A</small></div>
+<div class="chip-c" style="--c:#F0CE93"><i></i><span>Gold, lit</span><small>#F0CE93</small></div>
+<div class="chip-c" style="--c:#B8873F"><i></i><span>Gold, deep</span><small>#B8873F</small></div>
+<div class="chip-c" style="--c:#1C140A"><i></i><span>On gold</span><small>#1C140A</small></div>
+<div class="chip-c" style="--c:#18130F"><i></i><span>Glass, top</span><small>24, 19, 15 at 0.76</small></div>
+<div class="chip-c" style="--c:#0D0B09"><i></i><span>Glass, foot</span><small>13, 11, 9 at 0.84</small></div>
+<div class="chip-c" style="--c:#0B0907"><i></i><span>Ground</span><small>#0B0907</small></div>
+<div class="chip-c" style="--c:rgba(244,236,221,.15)"><i></i><span>Line</span><small>Ink at 0.15</small></div>
+</div>
+<h3>Type</h3>
+<div class="type">
+<div><p class="t-display">Decorate Your Tree</p><small>Boska 300. The title.</small></div>
+<div><p class="t-head">Decorate your tree</p><small>Satoshi 300, capitals, spaced 0.15 em. The panel's head.</small></div>
+<div><p class="t-meta">Fraser Fir · 7.5 ft · Fireside Living Room</p><small>Satoshi 500, gold, spaced 0.2 em. What you are dressing.</small></div>
+<div><p class="t-sec">Ornaments</p><small>Satoshi 400, spaced 0.17 em. The step's name.</small></div>
+<div><p class="t-body">Tap a branch to hang</p><small>Satoshi 400. The words of this page are set in it.</small></div>
+<div><p class="t-name">Mercury · Matte · Ribbed · Quilted</p><small>Satoshi 400 at 12 px. A tile's name. It is never cut: a long one goes on to a second line.</small></div>
+</div>
+<h3>Controls</h3>
+<div class="prose"><p>Drawn here by the app's own rules. They can be pressed, and change nothing but themselves.</p></div>
+<div class="panel">
+<div class="p-head"><strong>Decorate your tree</strong><span>Fraser Fir · 7.5 ft · Fireside Living Room</span></div>
+<div class="p-body">
+<p class="sub">Ornaments</p>
+<div class="chips" data-one><button class="chip" type="button" aria-pressed="true">Glass</button><button class="chip" type="button" aria-pressed="false">Shaped</button></div>
+<p class="sub">Color <em>Burgundy</em></p>
+<div class="sw" aria-hidden="true"><i style="--c:#B3121E"></i><i style="--c:#6B1524"></i><i style="--c:#C9A24B"></i><i style="--c:#E2CEA5"></i><i style="--c:#C5CAD0"></i><i style="--c:#F2EEE6"></i><i style="--c:#1F5A3A"></i><i style="--c:#1B2A52"></i><i style="--c:#9CC6DA"></i><i style="--c:#E3A3AE"></i></div>
+<p class="sub">Size</p>
+<div class="seg" data-one><button type="button" aria-pressed="false">Small</button><button type="button" aria-pressed="true">Medium</button><button type="button" aria-pressed="false">Large</button></div>
+<p class="sub">Amount</p>
+<label class="sld"><span>Sparse</span><input id="amount" type="range" min="0" max="10" step="1" value="7" aria-label="Amount of lights, a sample"><span>Lavish</span></label>
+<div class="p-foot"><button class="btn sec" type="button">Surprise me</button><button class="btn pri" type="button">Next: Garland</button></div>
+</div>
+</div>
+<div class="pills"><button class="pill" id="lights-out" type="button" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><span>Lights out</span><i class="switch"></i></button><span class="pill"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15.194 13.707 3.814 1.86-1.86 3.814"/><path d="M16.472 7.528A5 10 0 1 0 13 21.798"/><path d="M21.798 11A10 5 0 1 0 19 15.57"/></svg><span>Drag to rotate</span></span></div>
+<ul class="rules">
+<li>No surface of the interface is pure white or pure black.</li>
+<li>Words on the glass read at 4.5 to 1 or better. The quietest ink was raised from 0.46 to 0.54 to keep that.</li>
+<li>Whatever a finger presses is at least 44 px.</li>
+<li>The faces are served from the page's own address, never from another site.</li>
+</ul>
+</section>
+
+<section class="part" id="phone" aria-labelledby="h-phone">
+<header>
+<h2 id="h-phone">On a phone</h2>
+<p class="meta">390 by 844</p>
+<p>At phone size the panel becomes a sheet at the foot and the steps a row under it. The fir keeps the top of the screen. These stills are from a browser set to a phone's size and driven by touch, not from a phone in the hand.</p>
+</header>
+<div class="row c4"><figure class="shot"><img src="img/ref-ui-phone.jpg" width="600" height="1298" alt="The agreed Lights step at phone size: the tree above, a sheet of bulbs and colours below, a row of steps at the foot." loading="lazy" decoding="async"><figcaption><b class="a">Agreed</b>The Lights step, as agreed.</figcaption></figure><figure class="shot"><img src="img/phone-live-lights.jpg" width="600" height="1299" alt="The built app at phone size as it opens: the lit fir above the Lights sheet, six steps in the row." loading="lazy" decoding="async"><figcaption>As it opens: six steps, Lights first.</figcaption></figure><figure class="shot"><img src="img/phone-live-ornaments.jpg" width="600" height="1299" alt="The built app at phone size with the Ornaments sheet open and two balls hung by taps." loading="lazy" decoding="async"><figcaption>Ornaments: two balls hung by taps.</figcaption></figure><figure class="shot"><img src="img/phone-near.jpg" width="390" height="783" alt="The built app at phone size at its nearest view: needles and lit lamps fill the top of the screen." loading="lazy" decoding="async"><figcaption>The nearest view, at rest.</figcaption></figure></div><h3>What a walk changed</h3>
+<div class="prose"><p>On the first phone page the sheet stood high and the tree small. After the mends the tree stands larger, a hint says how to turn and zoom it, and three buttons at the right bring it nearer, farther and back to the first view.</p></div>
+<div class="row c2 tall slim"><figure class="shot"><img src="img/phone-first-before.jpg" width="234" height="506" alt="The phone page before the mends: a small tree over a tall sheet." loading="lazy" decoding="async"><figcaption><b>Before</b>The first view.</figcaption></figure><figure class="shot"><img src="img/phone-first-after.jpg" width="234" height="506" alt="The phone page after the mends: a larger tree, a hint and three zoom buttons." loading="lazy" decoding="async"><figcaption><b>After</b>The first view, mended.</figcaption></figure></div></section>
+
+<section class="part" id="making" aria-labelledby="h-making">
+<header>
+<h2 id="h-making">How the film was made</h2>
+<p class="meta">21 shots · 34 bars · 68 seconds</p>
+<p>The film was cut before it was drawn. A rough draft set 21 shots over 34 bars at 120 beats a minute, 68 seconds in all. The order of the shots, their places on the beat and the end title were fixed from then on.</p>
+</header>
+<div class="row c3"><figure class="shot"><img src="img/film-draft.jpg" width="467" height="247" alt="A frame of the rough draft: a low view up at the tree, with the draft&#x27;s own notes drawn over it." loading="lazy" decoding="async"><figcaption><b>Draft</b>The draft of one shot, its notes drawn in.</figcaption></figure><figure class="shot"><img src="img/film-built-before.jpg" width="466" height="244" alt="The same shot first drawn in the stand-in room: the tree too near and cut by the frame." loading="lazy" decoding="async"><figcaption><b>Before</b>The shot as first drawn, in the stand-in room.</figcaption></figure><figure class="shot"><img src="img/film-built-after.jpg" width="471" height="244" alt="The same shot after its mend: a wide view with the whole tree." loading="lazy" decoding="async"><figcaption><b>After</b>After its mend: the whole tree in the frame.</figcaption></figure></div><div class="prose" style="margin-top:2rem"><p>The picture was then drawn frame by frame at full size: 4,080 frames, 3840 by 2160, 60 frames a second, with the music laid under it from the first frame. The film at the top of this page is a smaller copy, 1920 by 1080.</p></div>
+<figure class="shot wide"><img src="img/film-twelve.jpg" width="1600" height="675" alt="Twelve frames across the whole film in a grid: close views of needles, lamps and balls, the room, the tree, one black frame and the end title." loading="lazy" decoding="async"><figcaption>Twelve frames across the film at full size, shown small. One is black: the beat where every light goes out.</figcaption></figure><div class="row c2"><figure class="shot"><img src="img/film-frame-238.jpg" width="1600" height="900" alt="A frame from the opening of the film: two lit lamps among fir needles." loading="lazy" decoding="async"><figcaption>Frame 238 of 4,080, from a full size draw: the opening, two lit lamps in the fir.</figcaption></figure><figure class="shot"><img src="img/film-frame-120.jpg" width="960" height="540" alt="The middle of a frame at its own pixels: a lamp in clear glass, twisted wire, needles and bark." loading="lazy" decoding="async"><figcaption>The middle of frame 120 at its own pixels: a lamp in clear glass, the twisted wire, needles and bark.</figcaption></figure></div></section>
+
+<footer>
+<h2>Notices</h2>
+<p>The faces are Satoshi and Boska by Indian Type Foundry, from <a href="https://www.fontshare.com" target="_blank" rel="noopener noreferrer">Fontshare</a>, used under the ITF Free Font License. The fonts stay the property of Indian Type Foundry. The icons are from <a href="https://lucide.dev" target="_blank" rel="noopener noreferrer">Lucide</a> (ISC licence) and, for the ornament ball, <a href="https://tabler.io/icons" target="_blank" rel="noopener noreferrer">Tabler Icons</a> (MIT licence).</p>
+<details><summary>The fonts</summary><pre>Satoshi (300, 400, 500, 700) and Boska (300, 400), by Indian Type Foundry, from Fontshare
+(https://www.fontshare.com/fonts/satoshi, https://www.fontshare.com/fonts/boska).
+The fonts stay the property of Indian Type Foundry.
+
+Licence: ITF Free Font License, version 2.0 of 17 Aug 2026, https://www.fontshare.com/licenses/itf-ffl.
+
+Section 01: &quot;You may self-host the Font Software on your own servers or infrastructure for use on your own websites and applications, including through standard webfont technologies such as CSS @font-face.&quot;
+
+That is what this page does: it serves the six files from its own address, as Fontshare serves them, with nothing subset, nothing converted and no inner name changed.</pre></details>
+<details><summary>The icons</summary><pre>Christmas Tree Builder: notices for the icons drawn in the interface.
+The icons are kept as markup in the app (src/ui/icons.ts). Each notice below is its project&#x27;s own LICENSE file, word for word.
+
+================================================================================
+Lucide 1.89.0, https://lucide.dev
+LICENSE from https://github.com/lucide-icons/lucide/blob/main/LICENSE (read Dec 11, 2026)
+================================================================================
+
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot; AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+Tabler Icons, https://tabler.io/icons (the ornament ball, &quot;christmas-ball&quot;)
+LICENSE from https://github.com/tabler/tabler-icons/blob/main/LICENSE (read Dec 11, 2026)
+================================================================================
+
+MIT License
+
+Copyright (c) 2020-2026 Paweł Kuna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the &quot;Software&quot;), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+<p class="end">Christmas Tree Builder · December 2026</p>
+</footer>
+
+</div>
+</main>
+<script src="review.js" defer></script>
+</body>
+</html>

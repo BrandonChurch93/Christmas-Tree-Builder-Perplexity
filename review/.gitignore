@@ -1,0 +1,2 @@
+# The six font files may not be passed on (public/fonts/LICENCE.md): they are laid in before a deploy, see README.md.
+fonts/*.woff2
