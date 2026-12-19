@@ -105,6 +105,109 @@ export function restSmoothed(samples: number, kept: boolean, rule: { restOn: boo
   return rule.restOn && !kept && samples > 1 && samples <= rule.restMost;
 }
 
+/**
+ * THE SMOOTHING OF A LEVEL DASH ALONE AT A LOWER LEVEL'S REST (lookSettings.ts; decision (1666); the trial word
+ * `restdash`): whether a frame of `samples` samples takes the dash rule below in its finish. `rule`:
+ * lookSettings.smooth's `dashOn` (the word is on and the level asks less than High), `restOn` (the wider word
+ * restsmooth stands: then that one smooths, not this) and `restMost`. Without the word, on a kept frame, on a frame
+ * of one sample (the move's own smoothing stands there) and above `restMost`: never.
+ */
+export function restDashed(samples: number, kept: boolean, rule: { dashOn: boolean; restOn: boolean; restMost: number }): boolean {
+  return rule.dashOn && !rule.restOn && !kept && samples > 1 && samples <= rule.restMost;
+}
+
+/** The dash rule's numbers (lookSettings.smooth.dash). */
+export interface DashRule {
+  /** The least step of brightness (0 to 1, as the eye has it) to the dot over and the dot under. */
+  readonly from: number;
+  /** How far a dot of a dash goes to the dots that bound it: 0 not at all, 1 wholly. */
+  readonly weight: number;
+  /** The least dots side by side that are a dash; the rule looks three dots to either side, so 4 is the most. */
+  readonly run: number;
+  /**
+   * The bright mark (0 to 1, as the eye has it): where the brightest of a dot's column of five (two under to two
+   * over) reaches it, the dot is left alone. A bead string's thread, a lamp, a glint and a ball's rib are level
+   * and thin and are things, not dashes.
+   */
+  readonly bright: number;
+  /**
+   * The green mark: a light dash is of the fir where the dot itself is green, a dark one where the dot over it or
+   * the dot under it is: green no less than red, and over blue by this factor (of the light as it is). A bead's
+   * rim, a ball's edge, a hook, a ribbon and a thread are not, and are left.
+   */
+  readonly green: number;
+}
+
+/**
+ * GLSL of the finish pass with the trial word `restdash`, in the place of SMOOTH_ONE_GLSL (the same name is
+ * called): expects tScene, vUv, uSize, uExposure, luma() and uDashRule (from, weight, run, bright) and uDashGreen. A dot is of a dash
+ * where it stands off from the dot under it and the dot over it to the same side (kind 1), or stands with the dot
+ * over it (kind 2) or under it (kind 3) and the pair stands off from the dots that bound the pair; and where
+ * `run` dots of its kind and its side stand side by side with it. It goes `weight` of the way to its bounds: the
+ * mean of the two (kind 1), or the one on its own side (kinds 2 and 3). Where the brightest of its column of five
+ * reaches `bright` it is a thing (a thread, a lamp, a glint) and is left; and a light dot that is not green
+ * itself, and a dark one with no green over or under it (`green`), is no dash of the fir and is left. Every other dot is returned as
+ * it was read. Two reads tell most dots that they are none.
+ */
+export const SMOOTH_DASH_GLSL = /* glsl */ `
+uniform vec4 uDashRule;
+uniform float uDashGreen;
+bool firGreen(vec3 c) {
+  return c.g >= c.r && c.g > uDashGreen * c.b;
+}
+float seenLight(vec3 c) {
+  float x = max(luma(c), 0.0) * exp2(uExposure);
+  return sqrt(x / (1.0 + x));
+}
+float dashKind(float d2, float d1, float c, float u1, float u2, float s) {
+  float f = uDashRule.x;
+  float a = s * (c - d1);
+  float b = s * (c - u1);
+  if (a >= f && b >= f) return 1.0;
+  if (a >= f && abs(b) < 0.5 * f && s * (c - u2) >= f) return 2.0;
+  if (b >= f && abs(a) < 0.5 * f && s * (c - d2) >= f) return 3.0;
+  return 0.0;
+}
+float dashAt(vec2 uv, float s) {
+  float ty = 1.0 / uSize.y;
+  return dashKind(
+    seenLight(texture2D(tScene, uv - vec2(0.0, 2.0 * ty)).rgb), seenLight(texture2D(tScene, uv - vec2(0.0, ty)).rgb),
+    seenLight(texture2D(tScene, uv).rgb),
+    seenLight(texture2D(tScene, uv + vec2(0.0, ty)).rgb), seenLight(texture2D(tScene, uv + vec2(0.0, 2.0 * ty)).rgb), s);
+}
+vec3 smoothOne(vec3 m) {
+  vec2 t = 1.0 / uSize;
+  vec3 under = texture2D(tScene, vUv - vec2(0.0, t.y)).rgb;
+  vec3 over = texture2D(tScene, vUv + vec2(0.0, t.y)).rgb;
+  float c = seenLight(m);
+  float d1 = seenLight(under);
+  float u1 = seenLight(over);
+  if (abs(c - d1) < uDashRule.x && abs(c - u1) < uDashRule.x) return m;
+  float d2 = seenLight(texture2D(tScene, vUv - vec2(0.0, 2.0 * t.y)).rgb);
+  float u2 = seenLight(texture2D(tScene, vUv + vec2(0.0, 2.0 * t.y)).rgb);
+  float s = 1.0;
+  float kind = dashKind(d2, d1, c, u1, u2, 1.0);
+  if (kind == 0.0) {
+    s = -1.0;
+    kind = dashKind(d2, d1, c, u1, u2, -1.0);
+  }
+  if (kind == 0.0) return m;
+  if (max(max(c, max(d1, u1)), max(d2, u2)) >= uDashRule.w) return m;
+  if (s > 0.0 ? !firGreen(m) : (!firGreen(under) && !firGreen(over))) return m;
+  float run = 1.0;
+  for (int i = 1; i <= 3; i++) {
+    if (run >= uDashRule.z || dashAt(vUv - vec2(float(i) * t.x, 0.0), s) != kind) break;
+    run += 1.0;
+  }
+  for (int i = 1; i <= 3; i++) {
+    if (run >= uDashRule.z || dashAt(vUv + vec2(float(i) * t.x, 0.0), s) != kind) break;
+    run += 1.0;
+  }
+  if (run < uDashRule.z) return m;
+  vec3 to = kind == 1.0 ? 0.5 * (under + over) : (kind == 2.0 ? under : over);
+  return mix(m, to, uDashRule.y);
+}`;
+
 type Rgb3 = [number, number, number];
 
 /**
@@ -152,6 +255,60 @@ export function smoothOneAt(read: (x: number, y: number) => Rgb3, x: number, y: 
   const want = (top * top) / Math.max(1 - top * top, 1e-4);
   const scale = want / Math.max((0.2126 * out[0] + 0.7152 * out[1] + 0.0722 * out[2]) * gain, 1e-6);
   return [out[0] * scale, out[1] * scale, out[2] * scale];
+}
+
+/**
+ * The dash rule (SMOOTH_DASH_GLSL) in plain numbers, for the tests: `read(x, y)` gives the picture's light at a
+ * pixel, `gain` is 2 to the exposure, y grows upward as in the pass. Returns the light of the pixel (x, y): its own
+ * array, the very one read, where the rule leaves it alone.
+ */
+export function smoothDashAt(read: (x: number, y: number) => Rgb3, x: number, y: number, rule: DashRule, gain = 1): Rgb3 {
+  const seen = (c: Rgb3): number => {
+    const l = Math.max(0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], 0) * gain;
+    return Math.sqrt(l / (1 + l));
+  };
+  const f = rule.from;
+  const kindOf = (d2: number, d1: number, c: number, u1: number, u2: number, s: number): number => {
+    const a = s * (c - d1);
+    const b = s * (c - u1);
+    if (a >= f && b >= f) return 1;
+    if (a >= f && Math.abs(b) < 0.5 * f && s * (c - u2) >= f) return 2;
+    if (b >= f && Math.abs(a) < 0.5 * f && s * (c - d2) >= f) return 3;
+    return 0;
+  };
+  const kindAt = (px: number, s: number): number => kindOf(seen(read(px, y - 2)), seen(read(px, y - 1)), seen(read(px, y)), seen(read(px, y + 1)), seen(read(px, y + 2)), s);
+  const m = read(x, y);
+  const under = read(x, y - 1);
+  const over = read(x, y + 1);
+  const c = seen(m);
+  const d1 = seen(under);
+  const u1 = seen(over);
+  if (Math.abs(c - d1) < f && Math.abs(c - u1) < f) return m;
+  const d2 = seen(read(x, y - 2));
+  const u2 = seen(read(x, y + 2));
+  let s = 1;
+  let kind = kindOf(d2, d1, c, u1, u2, 1);
+  if (kind === 0) {
+    s = -1;
+    kind = kindOf(d2, d1, c, u1, u2, -1);
+  }
+  if (kind === 0) return m;
+  if (Math.max(c, d1, u1, d2, u2) >= rule.bright) return m;
+  const firGreen = (v: Rgb3): boolean => v[1] >= v[0] && v[1] > rule.green * v[2];
+  if (s > 0 ? !firGreen(m) : !firGreen(under) && !firGreen(over)) return m;
+  let run = 1;
+  for (let i = 1; i <= 3; i += 1) {
+    if (run >= rule.run || kindAt(x - i, s) !== kind) break;
+    run += 1;
+  }
+  for (let i = 1; i <= 3; i += 1) {
+    if (run >= rule.run || kindAt(x + i, s) !== kind) break;
+    run += 1;
+  }
+  if (run < rule.run) return m;
+  const w = rule.weight;
+  const to: Rgb3 = kind === 1 ? [0.5 * (under[0] + over[0]), 0.5 * (under[1] + over[1]), 0.5 * (under[2] + over[2])] : kind === 2 ? under : over;
+  return [m[0] + (to[0] - m[0]) * w, m[1] + (to[1] - m[1]) * w, m[2] + (to[2] - m[2]) * w];
 }
 
 // The look word `keen` (decision (270), cure (i)): a light sharpening of the scene's light in the same pass, before
