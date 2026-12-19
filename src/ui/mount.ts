@@ -1194,7 +1194,11 @@ export function mountUi(host: UiHost): Ui {
     if (armed?.kind === 'move') {
       // Kept for the words below: the tool may be let go before they are said.
       const from = armed.from;
-      const o = applyMove(d, armed.from, at, ctx);
+      let o = applyMove(d, armed.from, at, ctx);
+      // Row 175, ruling (1779), 6: a Move is held to the pointed place by the hang's own rule. Refused, nothing
+      // moves: the ball stays where it hung, Move stays armed as with no room, and the page says the same line.
+      const carried = d.ornaments.find((x) => x.at === from);
+      if (o.at >= 0 && carried && !mayHang(o.at, carried, pointed)) o = { ...o, at: -1 };
       // No room there: the tool stays armed for a tap beside it (src/ui/first.ts, staysArmed).
       if (!staysArmed('move', o.at, false)) armed = null;
       if (o.at >= 0 && commit(o)) {
@@ -1342,6 +1346,8 @@ export function mountUi(host: UiHost): Ui {
       // Row 175, ruling (1771), 5: the ring takes the hang's own answer. Where a click would be refused no ring
       // stands. A place that holds a ball is a press on that ball, not a hang; a carried ball is a move.
       if (p && kind && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, kind, landPointer)) p = null;
+      // Ruling (1779), 6: the same for a ball that Move carries.
+      if (p && !kind && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, will, landPointer)) p = null;
     } else landSeen = '';
     if (!p) {
       if (land) land.ring.hidden = land.line.hidden = true;
@@ -1513,7 +1519,10 @@ export function mountUi(host: UiHost): Ui {
     if (!here) return true;
     const before = store.get();
     // Row 175: by the keys the pointed place is the ball as it would hang on the marker's own place.
-    pointedAt = host.placeDrawn?.(here.at, wouldDraw(armed && armed.kind !== 'move' ? armed.like : brush, ctx)) ?? host.place?.(here.at) ?? null;
+    // With Move armed the ball is the one that moves.
+    const mover = armed?.kind === 'move' ? armed.from : -1;
+    const drawn = armed?.kind === 'copy' ? armed.like : (before.ornaments.find((o) => o.at === mover) ?? brush);
+    pointedAt = host.placeDrawn?.(here.at, wouldDraw(drawn, ctx)) ?? host.place?.(here.at) ?? null;
     const did = onPoint(here.at);
     const after = store.get();
     const hung = after.ornaments.find((o) => o.at === host.view().selected);

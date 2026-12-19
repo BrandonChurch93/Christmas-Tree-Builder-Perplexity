@@ -96,7 +96,8 @@ describe('where the page calls the guard (src/ui/mount.ts)', () => {
   });
   it('with the pointed place of the press: the click or the tap, and by the keys the ball on the marker\'s own place', () => {
     expect(part('  function onTree(', '  function selectHung(')).toContain("    pointedAt = { x, y };\n    return onPoint(at) !== 'idle';");
-    expect(mount).toContain("pointedAt = host.placeDrawn?.(here.at, wouldDraw(armed && armed.kind !== 'move' ? armed.like : brush, ctx)) ?? host.place?.(here.at) ?? null;\n    const did = onPoint(here.at);");
+    // The ball asked for is the one the press would hang or move: the armed copy's, the carried ball's, else the brush.
+    expect(mount).toContain("const mover = armed?.kind === 'move' ? armed.from : -1;\n    const drawn = armed?.kind === 'copy' ? armed.like : (before.ornaments.find((o) => o.at === mover) ?? brush);\n    pointedAt = host.placeDrawn?.(here.at, wouldDraw(drawn, ctx)) ?? host.place?.(here.at) ?? null;\n    const did = onPoint(here.at);");
     // Taken at once, so it serves one press alone.
     expect(part('  function onPoint(at: number)', '  // ---------- hanging by keys alone')).toContain('const pointed = pointedAt;\n    pointedAt = null;');
   });
@@ -105,7 +106,9 @@ describe('where the page calls the guard (src/ui/mount.ts)', () => {
     const held = draw.indexOf('if (p && kind && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, kind, landPointer)) p = null;');
     // After the ring's place is worked out, whichever way: the last word before it is drawn.
     expect(held).toBeGreaterThan(draw.indexOf('} else p = free && landAt !== null ? drawnPlace(host, landAt) : free;'));
-    expect(draw.split('mayHang(').length - 1).toBe(1);
+    // Ruling (1779), 6: and for a ball that Move carries, right after, by the same rule.
+    expect(draw.indexOf('if (p && !kind && will && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, will, landPointer)) p = null;')).toBeGreaterThan(held);
+    expect(draw.split('mayHang(').length - 1).toBe(2);
   });
   it('asks the scene for the ball and the box, takes the band of the config, and is off in the film', () => {
     const may = part('  function mayHang(', '  let pointedAt');
@@ -118,9 +121,22 @@ describe('where the page calls the guard (src/ui/mount.ts)', () => {
     // The box is the one handed to the scene, kept where it is handed.
     expect(mount).toContain('    handedFree = free;\n    host.setFree(free);');
   });
-  it('leaves a move as it was: the guard holds a hang alone', () => {
+  it('holds a Move by the same rule (ruling (1779), 6): refused, nothing moves, Move stays armed, the page says the same line', () => {
     const point = part('  function onPoint(at: number)', '  // ---------- hanging by keys alone');
-    expect(point.split('mayHang(').length - 1).toBe(1);
-    expect(point).toContain('const o = applyMove(d, armed.from, at, ctx);');
+    expect(point.split('mayHang(').length - 1).toBe(2);
+    const asked = point.indexOf('let o = applyMove(d, armed.from, at, ctx);');
+    const refused = point.indexOf('if (o.at >= 0 && carried && !mayHang(o.at, carried, pointed)) o = { ...o, at: -1 };');
+    expect(asked).toBeGreaterThan(0);
+    expect(refused).toBeGreaterThan(asked);
+    // The ball asked for is the one that moves.
+    expect(point.slice(asked, refused)).toContain('const carried = d.ornaments.find((x) => x.at === from);');
+    // Before the tool is let go and before the commit; then the line of the move.
+    const let_go = point.indexOf("if (!staysArmed('move', o.at, false)) armed = null;", refused);
+    expect(let_go).toBeGreaterThan(refused);
+    expect(point.indexOf('if (o.at >= 0 && commit(o)) {', refused)).toBeGreaterThan(let_go);
+    expect(point.slice(refused)).toContain('say(noPlaceWords(d, null, from, ctx));');
+  });
+  it('a ball carried by the keys lands on the marker\'s own place or not at all: no far landing to guard there', () => {
+    expect(mount).toContain('applyMove(store.get(), from, next.at, ctx);\n          if (o && o.at === next.at) {');
   });
 });
