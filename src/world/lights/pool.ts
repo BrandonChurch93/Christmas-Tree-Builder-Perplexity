@@ -670,9 +670,11 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     const by = farWaits || farSlicing ? farOf : amount;
     uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
     // Two strands that pass each other (the word farpass): their far light together is one strand's.
-    // The word farslice: while the picture that stood stands for strands that came or went since (it waits, or
-    // the new one is being made), the share is that of the strands the picture holds, until the new one lands.
-    const stands = !whole && farStale && farStands !== null && lookOn('farslice') ? farStands.counts : null;
+    // The words farshare and farslice: while the picture that stood stands for strands that came or went since
+    // (it waits, or the new one is being made), the share is that of the strands the picture holds, until the
+    // new one lands. Without them a picture of one strand that waits while a second strand of another count
+    // passes it is cut to the two strands' share, though it holds one: the far light dips (decision (1729), 3).
+    const stands = !whole && farStale && farStands !== null && (lookOn('farshare') || lookOn('farslice')) ? farStands.counts : null;
     const pass = stands ? farPassShare(stands, whole) : held.length > 1 ? farPassShare(held.map((h) => h.source.strand.count), whole) : 1;
     uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back * pass : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
     // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its

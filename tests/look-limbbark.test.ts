@@ -40,7 +40,7 @@ describe('the limb\'s bark from near: the word limbbark', () => {
     expect(LOOK_TRIALS).toContain('limbbark');
     expect(LOOK_KEPT).not.toContain('limbbark');
     expect(LOOK_WITH_ALL[51]).toBe('limbbark');
-    expect(LOOK_WITH_ALL.length).toBe(62);
+    expect(LOOK_WITH_ALL.length).toBe(63);
     expect(lookOn('limbbark')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('limbbark')).toBe(true);

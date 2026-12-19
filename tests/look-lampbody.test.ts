@@ -91,7 +91,7 @@ describe('the lamp has a body of its own behind the word lampbody', () => {
     expect(LOOK_KEPT).not.toContain('lampbody');
     expect(LOOK_WITH_ALL.indexOf('lampbody')).toBe(45);
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5). The lamp's body keeps its place, the forty-sixth.
-    expect(LOOK_WITH_ALL.length).toBe(62);
+    expect(LOOK_WITH_ALL.length).toBe(63);
     expect(lookOn('lampbody')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lampbody')).toBe(true);
