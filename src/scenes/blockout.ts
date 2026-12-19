@@ -25,7 +25,7 @@ import { roomSpace } from '../world/ornaments/roomSpace';
 import { buildBase, buildGarland, buildGifts, buildTopper, topperBoxOf, topperIsReal } from '../world/trim/build';
 import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
-import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
+import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, frameFree, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
 import { lookTopOf, photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
@@ -1305,6 +1305,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
       camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),
       window: frameFor,
+      // Row 170: the part of the window the interface leaves free, the one the frame is made for (firstFrame): what
+      // the page handed, else the layout's own. None in a frame of the film or in photo mode, where no panel lies.
+      free: (api.film && filmFrame) || photoFor ? null : frameFree(frameFor.width, frameFor.height, freeFor),
     };
   };
   const api: BlockoutScene = {

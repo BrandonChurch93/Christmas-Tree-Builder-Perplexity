@@ -2216,6 +2216,13 @@ export interface FraserTwigs {
    * frame's first sample. For what is drawn beside the needles and must go with them (the limbs, build.ts).
    */
   live(scene: THREE.Scene): boolean;
+  /**
+   * Whether a picture of this scene about to be drawn with this camera is the frame's own at the finest rest (the
+   * mark `finest`: the needles of that picture are sorted by High's ask whatever the level asks), and not a kept
+   * one: by the scene's marks where they stand, else by what the fir read at the frame's first sample, as `live`
+   * goes. A mirror's picture never is. For the limbs (build.ts, the word restlimb).
+   */
+  finest(scene: THREE.Scene, camera: THREE.Camera): boolean;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
   setTopperFoot(height: number | null): void;
   /** The height the twigs' drawing holds for that: NO_TOPPER while the leader is whole. */
@@ -3427,6 +3434,11 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     },
     live(scene) {
       return farCounts && liveFrameOf(scene.userData.frameKept, scene.userData.frameRest, { marked: farMarked, frame: farFrame });
+    },
+    finest(scene, camera) {
+      if (!farCounts || camera.userData.frameOwn !== true || scene.userData.frameKept === true) return false;
+      const said = restMarkOf(scene.userData.frameRest);
+      return said !== null ? said === 'finest' : farFinest && farFrame === 'rest';
     },
     setRoomLight(to) {
       fire.setRoomLight(to);
