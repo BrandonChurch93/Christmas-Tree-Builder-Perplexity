@@ -287,7 +287,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
  * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb', 'sparkletwo'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -996,20 +996,25 @@ export const lookSettings = {
      */
     sparkle: { seconds: 0.1, share: 0.05, hold: 0.6, low: 0.2 },
     /**
-     * THE SPARKLE BY TWO NUMBERS (decision (1661), point 3; a TRIAL, the word `sparkletwo`, off and outside the
-     * word all). With one number the fir between the flashes is as dim as the resting lamp: at 0.2 the fir box
-     * stands at 81% of Steady on a desk at High and 85% on a phone at Low, at 0.4 at 87% and 89%, and the higher
-     * the number the less a flash shows. With the word the sparkle's resting level is two numbers. `lamp`: the
-     * lamp itself, its glass near and far, its socket and its glow (bound 0.1 to 0.2). `thrown`: the light it
-     * throws on the fir and on what hangs in it, the pool's near and far light (bound 0.35 to 0.7). The lamp's
-     * own flash is 1. `flash` (decision (1674), point 4; bound 1.5 to 3): the light a flashing lamp throws while
-     * it flashes. DRAWN at flash 1: with thrown 0.7 the fir stands at 92% of Steady and the flash on a desk falls
-     * to a quarter of today's dots, because the fir round a flashing lamp rises from 0.7 to 1 only. The far glass goes with `lamp`: at the first view a flash is seen as the glass's own dot going
-     * bright, and a dot that rested at `thrown` would stand past white already (0.35 times 9). The room's light
-     * (strandLightAt) stays on `sparkle.low`, as today. Without the word nothing is made or written
-     * (src/world/lights/motion.ts, thrownOf). ?look=all,sparkletwo.
+     * THE SPARKLE BY ITS OWN NUMBERS (decisions (1661), point 3, (1674), point 4, and (1700); the word
+     * `sparkletwo`, a word of the word all). With one number the fir between the flashes is as dim as the resting
+     * lamp: at 0.2 the fir box stood at 81% of Steady on a desk at High and 85% on a phone at Low. With the word
+     * the sparkle's resting level is two numbers. `lamp`: the lamp itself, its glass near and far, its socket and
+     * its glow (bound 0.1 to 0.2). `thrown`: the light it throws on the fir and on what hangs in it, the pool's
+     * near and far light (bound 0.35 to 0.7). The lamp's own flash is 1. `flash` (bound 1.5 to 3): the light a
+     * flashing lamp throws while it flashes. `knee` and `bend` (decision (1700), point 3): close to a lamp the
+     * light of one bulb bends over above `knee` of what a lamp at full gives at its glass, and keeps `bend` of the
+     * rest (src/world/lights/pool.ts, bulbKneed), so the needles beside a flashing lamp do not go pale. DRAWN
+     * Dec 19, desk at High, phone at Low, first view: the fir at 93 to 94% of Steady on the desk and 92 to 93% on
+     * the phone; flashing dots on the desk 0.30% of the fir box (0.39% as it stood, 0.11% at flash 1); at the
+     * nearest view the white dots beside a flashing lamp 35 (Steady 37; 162 with no knee). The far glass goes with
+     * `lamp`: at the first view a flash is seen as the glass's own dot going bright. The room's light
+     * (strandLightAt) stays on `sparkle.low`. A KEPT FRAME (a film frame, a still: the pool's `whole`) never takes
+     * it: there the sparkle is drawn by `sparkle.low` alone, to the bit, and the knee is 0. ONE WORD TURNS IT OFF:
+     * ?look=all,-sparkletwo, the sparkle as it stood (0.2 / 0.2 / 1), nothing made or written
+     * (src/world/lights/motion.ts, thrownOf).
      */
-    sparkleTwo: { lamp: 0.15, thrown: 0.7, flash: 2 },
+    sparkleTwo: { lamp: 0.15, thrown: 0.7, flash: 2, knee: 0.4, bend: 0.15 },
     /**
      * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
      * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the

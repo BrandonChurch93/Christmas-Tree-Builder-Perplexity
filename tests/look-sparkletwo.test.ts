@@ -1,13 +1,16 @@
-// The sparkle by two numbers (decision (1661), point 3): a trial, the word `sparkletwo`, off and outside the word
-// all. The lamp itself rests at one level and the light it throws on the fir at another; a flash is 1 in both.
-// Without the word the page is as it is: the levels to the bit, the pool on the lamps' own colours, nothing made.
+// The sparkle by its own numbers (decisions (1661), point 3, (1674), point 4, and (1700)): the word `sparkletwo`, a
+// word of the word all since (1700). The lamp itself rests at one level and the light it throws on the fir at
+// another; the lamp flashes to 1 and its thrown light to `flash`, bent over close to the lamp (`knee`, `bend`).
+// Without the word, and on a kept frame, the page is as it was: the levels to the bit, the pool on the lamps' own
+// colours, nothing made, no knee.
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
-import { LOOK_TRIALS, LOOK_WITH_ALL, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
+import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { buildBulbs } from '../src/world/lights/build';
 import { lampLevel, shownLevel, sparkleApart, sparkleLevel, strandLightAt, thrownOf } from '../src/world/lights/motion';
-import { poolOf } from '../src/world/lights/pool';
+import { BULB_POOL_GLSL, poolOf } from '../src/world/lights/pool';
 import { setColours } from '../src/world/lights/standin';
 import { BULB_FLOATS, windStrand } from '../src/world/lights/strand';
 import { growTree } from '../src/world/tree/grow';
@@ -31,6 +34,8 @@ const built = (bulb: string) => {
   const strand = windStrand(tree, 300, config.seed);
   const set = setColours('multi', '#ffffff');
   const bulbs = buildBulbs(tree, strand, bulb, set);
+  // A frame of the live page, as the page tells its bulbs before each (src/scenes/blockout.ts); untold, the pool is a still.
+  bulbs.setWhole?.(false);
   const pool = poolOf(tree);
   /** The lamps' own colours, copied. */
   const own = (): Float32Array => Float32Array.from(bulbs.mesh.instanceColor!.array as Float32Array).slice(0, strand.count * 3);
@@ -52,14 +57,29 @@ const built = (bulb: string) => {
     }
     return out;
   };
-  return { strand, set, bulbs, own, held, pooled };
+  return { strand, set, bulbs, own, held, pooled, pool };
 };
 
 describe('the word sparkletwo', () => {
-  it('is a trial, off, and outside the word all', () => {
+  // RESTATED for the on state (decision (1700), points 4 and 5): the word was outside the word all; it is a word of it now.
+  it('is a trial word, off from the start, not kept, and a word of the word all; all less the word takes it off', () => {
     expect(LOOK_TRIALS).toContain('sparkletwo');
-    expect(LOOK_WITH_ALL).not.toContain('sparkletwo');
+    expect(LOOK_KEPT).not.toContain('sparkletwo');
+    expect(LOOK_WITH_ALL).toContain('sparkletwo');
     expect(lookOn('sparkletwo')).toBe(false);
+    expect(lookAsked(['all'])).toContain('sparkletwo');
+    expect(lookLeftOut(['all', '-sparkletwo'])).toEqual(['sparkletwo']);
+    lookFromAddress('?look=all');
+    expect(lookOn('sparkletwo')).toBe(true);
+    lookFromAddress('?look=all,-sparkletwo');
+    expect(lookOn('sparkletwo')).toBe(false);
+  });
+
+  it('holds its knee inside the bounds of the trial of decision (1700), point 3: 0.3 to 0.6 of a full lamp at its glass, a bend of a quarter at most', () => {
+    expect(T.knee).toBeGreaterThanOrEqual(0.3);
+    expect(T.knee).toBeLessThanOrEqual(0.6);
+    expect(T.bend).toBeGreaterThanOrEqual(0);
+    expect(T.bend).toBeLessThanOrEqual(0.25);
   });
 
   it('holds its two numbers inside the bounds of decision (1661), point 3', () => {
@@ -226,5 +246,72 @@ describe('with the word', () => {
       expect(Array.from(held())).toEqual(Array.from(pooled(own())));
     }
     bulbs.dispose();
+  });
+});
+
+// ADDED for the on state (decision (1700), point 5): a kept frame keeps the sparkle as it stood, and the knee.
+describe('a kept frame and the knee', () => {
+  it('a kept frame (the pool whole: a film frame, a still) draws the sparkle as without the word, to the bit, and the frame after it the new numbers again', () => {
+    for (const bulb of ['micro', 'c9']) {
+      const { bulbs, own, held, pooled, pool } = built(bulb);
+      for (const t of [3.2, 10, 10.04]) {
+        setLook('sparkletwo', false);
+        bulbs.setTime(t, 'sparkle', 1);
+        const before = own();
+        const beforeHeld = held();
+        setLook('sparkletwo', true);
+        bulbs.setWhole?.(true);
+        bulbs.setTime(t, 'sparkle', 1);
+        expect(Array.from(own())).toEqual(Array.from(before));
+        expect(Array.from(held())).toEqual(Array.from(beforeHeld));
+        expect(Array.from(held())).toEqual(Array.from(pooled(own())));
+        expect(pool.uniforms.uBulbKnee.value.x).toBe(0);
+        bulbs.setWhole?.(false);
+        bulbs.setTime(t, 'sparkle', 1);
+        expect(Array.from(own())).not.toEqual(Array.from(before));
+        expect(Array.from(held())).not.toEqual(Array.from(pooled(own())));
+        expect(pool.uniforms.uBulbKnee.value.x).toBeGreaterThan(0);
+      }
+      expect(typeof bulbs.setWhole).toBe('function');
+      bulbs.dispose();
+    }
+  });
+
+  it('the knee is told to the pool on the sparkle with the word alone: `knee` of a full lamp at its glass, and `bend`; 0 otherwise', () => {
+    const { bulbs, own, pool } = built('micro');
+    const knee = pool.uniforms.uBulbKnee.value;
+    for (const motion of MOTIONS) {
+      bulbs.setTime(3.2, motion, 1);
+      pool.sync();
+      expect(knee.x).toBe(0);
+    }
+    bulbs.setTime(3.2, 'steady', 1);
+    let full = 0;
+    for (const v of own()) full = Math.max(full, v);
+    setLook('sparkletwo', true);
+    for (const motion of MOTIONS) {
+      bulbs.setTime(3.2, motion, 1);
+      pool.sync();
+      if (motion === 'sparkle') {
+        expect(knee.x / (T.knee * full * pool.uniforms.uBulbPool.value.x)).toBeCloseTo(1, 5);
+        expect(knee.y).toBe(T.bend);
+      } else expect(knee.x).toBe(0);
+    }
+    setLook('sparkletwo', false);
+    bulbs.setTime(3.2, 'sparkle', 1);
+    pool.sync();
+    expect(knee.x).toBe(0);
+    bulbs.dispose();
+  });
+
+  it('the fir\'s shader bends one bulb\'s light only under its own mark and only where the knee is told; the pool\'s own text holds no line of it', () => {
+    expect(BULB_POOL_GLSL).not.toContain('uBulbKnee');
+    const text = readFileSync(new URL('../src/world/tree/fraser.ts', import.meta.url), 'utf8');
+    expect(text.split('#ifdef BULB_KNEE\nuniform vec2 uBulbKnee;').length).toBe(2);
+    expect(text.split('      int bulbs = bulbsAt(inTree, bulbTo, bulbLight);\n#ifdef BULB_KNEE\n').length).toBe(2);
+    expect(text.split('      if (uBulbKnee.x > 0.0) {\n').length).toBe(2);
+    expect(text.split('          if (most > uBulbKnee.x) bulbLight[i] *= (uBulbKnee.x + (most - uBulbKnee.x) * uBulbKnee.y) / most;\n        }\n      }\n#endif\n').length).toBe(2);
+    expect(text.split("...(lookOn('sparkletwo') ? { BULB_KNEE: '' } : {})").length).toBe(2);
+    expect(text.split('BULB_KNEE').length).toBe(4);
   });
 });

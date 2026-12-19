@@ -1225,14 +1225,14 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       const glow = Math.min(9, Math.max(2.5, 9 * (0.012 / width)));
       const set = colours.length ? colours : [new THREE.Color(0xffb469)];
       const c = new THREE.Color();
-      for (let i = 0; i < strand.count; i += 1) plain.mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow * level * lampLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t)));
+      for (let i = 0; i < strand.count; i += 1) plain.mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(glow * level * lampLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t, pool.whole)));
       if (plain.mesh.instanceColor) plain.mesh.instanceColor.needsUpdate = true;
-      thrown.tell(motion, t, glow * level, set);
+      thrown.tell(motion, t, glow * level, set, pool.whole);
     };
-    // What the pool takes: the ball's own colours, or under the trial word `sparkletwo` the sparkle's thrown light.
+    // What the pool takes: the ball's own colours, or under the word `sparkletwo` the sparkle's thrown light.
     const thrown = thrownOf(strand, () => plain.mesh.instanceColor);
     if (wire) plain.mesh.add(wire.mesh);
-    const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => thrown.colours(), range: () => range });
+    const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => thrown.colours(), range: () => range, knee: () => thrown.knee() });
     return Object.defineProperties(plain, {
       real: { value: true, enumerable: true },
       draws: { value: wire ? 2 : 1, enumerable: true },
@@ -1449,7 +1449,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
   const c = new THREE.Color();
   const tell = (t: number, motion: string, level: number): void => {
     for (let i = 0; i < count; i += 1) {
-      const burns = level * lampLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t);
+      const burns = level * lampLevel(motion, i, strand.bulbs[i * BULB_FLOATS + 3]!, t, pool.whole);
       const k = M.brightness * burns;
       mesh.setColorAt(i, c.copy(set[i % set.length]!).multiplyScalar(k));
       if (litData[i] !== burns) {
@@ -1458,9 +1458,9 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
       }
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    thrown.tell(motion, t, M.brightness * level, set);
+    thrown.tell(motion, t, M.brightness * level, set, pool.whole);
   };
-  // What the pool takes: the lamps' own colours, or under the trial word `sparkletwo` the sparkle's thrown light.
+  // What the pool takes: the lamps' own colours, or under the word `sparkletwo` the sparkle's thrown light.
   const thrown = thrownOf(strand, () => mesh.instanceColor);
   tell(0, 'steady', 1);
   // A socket is lit by its own bulb: one list of colours for both, as one list of places.
@@ -1469,7 +1469,7 @@ export function buildBulbs(tree: GrownTree, strand: Strand, bulb: string, colour
 
   let shown = count;
   let range: readonly [number, number] = [0, 1];
-  const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => thrown.colours(), range: () => range });
+  const held = pool.add({ strand, floats: BULB_FLOATS, colours: () => thrown.colours(), range: () => range, knee: () => thrown.knee() });
   sockets.onBeforeRender = () => {
     pool.sync();
     socketMaterial.uniforms.uPoolFirst!.value = held.first;

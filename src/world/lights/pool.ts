@@ -122,6 +122,7 @@ export interface PoolUniforms extends Record<string, THREE.IUniform> {
   uBulbCells: { value: THREE.Vector4 };
   uBulbPool: { value: THREE.Vector4 };
   uBulbThin: { value: number };
+  uBulbKnee: { value: THREE.Vector2 };
   tBulbFar: { value: THREE.Data3DTexture };
   uFarMin: { value: THREE.Vector3 };
   uFarInv: { value: THREE.Vector3 };
@@ -142,6 +143,11 @@ export interface PoolSource {
   colours(): THREE.InstancedBufferAttribute | null;
   /** Between which two shares of the wire's length the bulbs are shown. */
   range(): readonly [number, number];
+  /**
+   * Above which colour (its largest part) one bulb's light at its glass bends over, in the colours' own measure, or
+   * 0 or left out for no bend (the look word sparkletwo: the light a flashing lamp throws close to itself).
+   */
+  knee?(): number;
 }
 
 export interface TreePool {
@@ -472,6 +478,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     uBulbCells: { value: new THREE.Vector4(1, 1, 1, 1 / P.cell) },
     uBulbPool: { value: new THREE.Vector4(P.strength, P.soft * P.soft, 1 / (P.reach * P.reach), 0) },
     uBulbThin: { value: 0 },
+    uBulbKnee: { value: new THREE.Vector2(0, 1) },
     tBulbFar: { value: farTexture(new Uint16Array(4), 1, 1, 1) },
     uFarMin: { value: new THREE.Vector3() },
     uFarInv: { value: new THREE.Vector3(1, 1, 1) },
@@ -538,6 +545,11 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     const back = pools ? pools.far : 1;
     uniforms.uBulbPool.value.x = amount.strength * (pools ? pools.strength : 1);
     uniforms.uBulbThin.value = pools ? 1 / pools.fade : 0;
+    // The bend of a flashing lamp's light on the needles close to it (the look word sparkletwo; read by the fir's
+    // shader alone, src/world/tree/fraser.ts, BULB_KNEE): none unless a strand asks for it.
+    let knee = 0;
+    for (const h of held) knee = Math.max(knee, h.source.knee ? h.source.knee() : 0);
+    uniforms.uBulbKnee.value.set(knee * uniforms.uBulbPool.value.x, lookSettings.lights.sparkleTwo.bend);
     // While the far light of the amount before is shown, it is read by the rule it was made by.
     const by = farWaits ? farOf : amount;
     uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
