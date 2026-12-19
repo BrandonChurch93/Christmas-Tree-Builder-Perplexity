@@ -39,7 +39,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
+import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, noBranchWords, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, moreBelow, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -1088,6 +1088,10 @@ export function mountUi(host: UiHost): Ui {
       if (armed) armed = null;
       else if (view.selected !== null) host.changeView({ selected: null });
       drawBars();
+      // Row 174 (ruling (1680), point 4 (c)): on the fir, with nothing to let go, the press that met no branch is
+      // answered at the toast's place. The tap stays a half of a double tap, as before: it did nothing.
+      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, x, y, pointer: lastPointer }, copy.added);
+      if (none !== null) say(none);
       return did;
     }
     // A pointer on the tree ends the stepping by keys: the marker goes.

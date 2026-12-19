@@ -153,6 +153,34 @@ export function nameShows(armed: boolean, film: boolean): boolean {
   return film || !armed;
 }
 
+/** What the page knows of a press on the picture that met no hang point (row 174, ruling (1680), point 4 (c)). */
+export interface NoBranchAsk {
+  film: boolean;
+  step: string;
+  /** Move or Duplicate waited, or an ornament was chosen: that press lets go of it, and says nothing. */
+  held: boolean;
+  /** The scene's own box of the tree in the window, in CSS pixels; null where the scene gives none. */
+  box: { left: number; top: number; right: number; bottom: number } | null;
+  x: number;
+  y: number;
+  /** The pointer of the press: mouse, touch or pen. */
+  pointer: string;
+}
+
+/**
+ * The line for a press on the fir that met no branch, or null: the page says nothing (row 174). Near the tree a
+ * click between two twigs hung nothing and the page was silent, so the press looked lost. In the Ornaments step
+ * alone, only where nothing was armed or chosen (that press lets go, as before, without a word), and only inside
+ * the scene's box of the tree: a press beside the tree stays silent, it is how a visitor lets go. A mouse is told
+ * of the white ring, which shows where a click will hang; a finger or a pen has no ring before the tap and is told
+ * to tap beside. Never in the film. It decides no place: the scene alone says where a ball goes.
+ */
+export function noBranchWords(q: NoBranchAsk, words: { noBranch: string; noBranchTouch: string }): string | null {
+  if (q.film || q.step !== 'Ornaments' || q.held || !q.box) return null;
+  if (!(q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom)) return null;
+  return q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
+}
+
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 const storeOf = (): Store | null => {
