@@ -9,7 +9,7 @@ import { lookOn, lookSettings, type HaloNumbers } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
-import { KEEN_GLSL, SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, canvasRatio, dotHoldOf, keenRuleAt, otherFinishText } from './smoothOne';
+import { KEEN_GLSL, SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, canvasRatio, dotHoldOf, keenRuleAt, otherFinishText, restSmoothed } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -598,6 +598,9 @@ export class Renderer {
     const gl = this.gl;
     const { width, height } = this;
     const n = Math.max(1, Math.floor(req.samples));
+    // The trial word restsmooth (lookSettings.ts): whether this frame is a kept one, read here, before the first
+    // sample: the fir takes the scene's mark off as it is drawn.
+    const keptFrame = src.scene.userData.frameKept === true;
     // A single sample has nothing to average over: the finish pass smooths it (below). smoothOne is false (row 90).
     const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
     // More than one sample is summed in a buffer of its own, made by the first such frame at this size. One sample
@@ -742,6 +745,8 @@ export class Renderer {
     // Row 90, way A: a frame of one sample is smoothed here, in the pass that reads the picture for the grade.
     const smooth = lookSettings.smooth;
     u.uSmooth!.value = n === 1 && smooth.one ? 1 : 0;
+    // The trial word restsmooth: a live frame at rest of a few samples, under High, is smoothed here as well.
+    if (smooth.one && restSmoothed(n, keptFrame, smooth)) u.uSmooth!.value = 1;
     (u.uSmoothRule!.value as THREE.Vector3).set(smooth.from, smooth.share, smooth.span);
     // The look word keen: the scene's light sharpened before the halo is added; a straight finish has none.
     // Its rule follows the canvas's real pixels to a CSS pixel (decisions (294), (299)), read from the canvas itself

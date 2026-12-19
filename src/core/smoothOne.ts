@@ -94,6 +94,17 @@ export function otherFinishText(word: boolean, drewDot: boolean): 'plain' | 'dot
   return drewDot ? 'plain' : 'dot';
 }
 
+/**
+ * THE SMOOTHING AT A LOWER LEVEL'S REST (lookSettings.ts; decision (1650), point 4; the trial word `restsmooth`):
+ * whether a frame of `samples` samples takes the finish smoothing a frame of one sample takes. `kept`: the frame
+ * is a kept one (a film frame at any tier, a pin, a capture's still). `rule`: lookSettings.smooth's `restOn` (the
+ * word is on and the level asks less than High) and `restMost`. A frame of one sample is not asked here: it is
+ * smoothed as before, kept or not. Without the word, on a kept frame and above `restMost`: never.
+ */
+export function restSmoothed(samples: number, kept: boolean, rule: { restOn: boolean; restMost: number }): boolean {
+  return rule.restOn && !kept && samples > 1 && samples <= rule.restMost;
+}
+
 type Rgb3 = [number, number, number];
 
 /**
