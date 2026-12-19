@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'nearclothe' | 'nearunder' | 'neartwig' | 'twigslim' | 'highclothe' | 'hightwig' | 'farpass' | 'restlimb' | 'sparkletwo' | 'farscale';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'nearclothe' | 'nearunder' | 'neartwig' | 'twigslim' | 'highclothe' | 'hightwig' | 'farpass' | 'restlimb' | 'sparkletwo' | 'farscale' | 'farslice';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'nearclothe', 'nearunder', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb', 'sparkletwo', 'farscale'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'nearclothe', 'nearunder', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb', 'sparkletwo', 'farscale', 'farslice'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -281,6 +281,18 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * height, rule or level's kind: made whole as ever. A film frame and a still (the pool's `whole`) are made whole
  * as ever, to the bit, and a kept frame that finds a rescaled picture standing makes it whole first. No shader
  * text, no pass, no triangle. ONE WORD TURNS IT OFF: ?look=all,-farscale, the far light made whole as before.
+ * THE FAR LIGHT MADE IN SLICES (decision (1725); the word `farslice`, a trial that is OFF and outside the word
+ * all). What farscale leaves, MEASURED Dec 19 in node: a colour press on Sparkle, Twinkle or Chase, a strand of
+ * several colours and another count still make the far light whole in one frame of 0.1 to 0.26 s. With the word,
+ * on a frame of the live page alone, a far light that is due is made over several frames, `lights.farSlice`
+ * lamps a frame, while the picture that stood stands at its own level, its own rule and its own share of two
+ * passing strands (farpass), and is put in place in a frame of its own when the last lamp is in. A strand that
+ * comes lamp on lamp with the picture that stands is sliced alone and added to that picture, cell by cell; as
+ * the strand before it goes, its own picture is in hand and stands at once. Everything else is sliced from
+ * nothing. So the far light answers LATER than without the word, by the slices: that is for an eye in a
+ * browser, and the word stays off until it is ruled. The first strand on a tree, a film frame and a still (the
+ * pool's `whole`) are made whole in one frame as ever, to the bit; a kept frame drops what is half made and
+ * makes a sliced picture whole first. Where farscale can rescale, nothing is sliced. No shader text, no pass.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -940,6 +952,16 @@ export const lookSettings = {
      * waited by no longer.
      */
     farRest: { ms: 250, stands: 2000 },
+    /**
+     * The far light in slices (the look word `farslice`, a trial that is off; decision (1725), point 6): how many
+     * lamps a frame of the live page adds to a far light that is being made. MEASURED in node Dec 19: 0.14 ms a
+     * lamp (113 ms for 800). `high`, where a place reads four lamps of its own (High, a desk machine): 40, about
+     * 6 ms of a frame's 16.7 in node, a strand of 800 in 20 frames (a third of a second). `low`, every other
+     * level (Medium, a tablet; Low, a phone): 20, about 3 ms in node and so room for a machine several times
+     * slower, a strand of 800 in 40 frames, inside the 46 a colour change lasts. A phone's own time: UNKNOWN.
+     * `ms`: where the page has no frame call (node), a slice is no sooner than this after the one before.
+     */
+    farSlice: { high: 40, low: 20, ms: 8 },
     /**
      * The carry (the look word `carry`, a trial that is off): the lit tree's tone at the hero. Between its bulbs
      * the lit fir is darker than S1-lights: next to a bulb its needles are as bright (103 of 255 against 107), 6 to

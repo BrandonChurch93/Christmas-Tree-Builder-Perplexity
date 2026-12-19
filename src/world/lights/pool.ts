@@ -164,9 +164,11 @@ export interface TreePool {
   readonly reads: number;
   /**
    * Bytes the far light's picture holds, how many times it was made since the tree was grown, and how many times
-   * the picture that stood was rescaled in place of a making (the look word `farscale`).
+   * the picture that stood was rescaled in place of a making (the look word `farscale`). The look word `farslice`:
+   * how many pictures were put in place that were made over several frames, how many lamps those frames added in
+   * all, and whether one is being made now.
    */
-  readonly far: { bytes: number; made: number; cells: readonly [number, number, number]; scaled: number };
+  readonly far: { bytes: number; made: number; cells: readonly [number, number, number]; scaled: number; sliced: number; added: number; slicing: boolean };
   /** Brings colours and shown bulbs up to this frame. Costs nothing when nothing changed. */
   sync(): void;
   /**
@@ -274,6 +276,19 @@ function farSteps(whole: boolean, F: FarRule): Float32Array {
  */
 export function farLight(places: Float32Array, light: Float32Array, count: number, gain: number, whole = false, F: FarRule = farRule()): { data: Uint16Array; sums: Float32Array; min: [number, number, number]; n: [number, number, number] } {
   if (count === 0) return { data: new Uint16Array(4), sums: new Float32Array(4), min: [0, 0, 0], n: [1, 1, 1] };
+  const into = farBegin(places, count, F);
+  farAdd(into, places, light, 0, count, gain, whole, F);
+  return { data: farEnd(into), sums: into.sums, min: into.min, n: into.n };
+}
+
+/**
+ * The far light in three steps (decision (1725), the look word `farslice`): `farBegin` lays the box and the empty
+ * sums for a set of bulbs, `farAdd` adds the bulbs from one number up to another, `farEnd` makes the half floats.
+ * farLight is the three with every bulb added at once; added in parts, in the same order, the sums are the same
+ * to the bit.
+ */
+export interface FarSums { min: [number, number, number]; n: [number, number, number]; cells: number; sums: Float32Array; weight: Float32Array }
+export function farBegin(places: Float32Array, count: number, F: FarRule = farRule()): FarSums {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
   for (let i = 0; i < count; i += 1) {
@@ -291,9 +306,15 @@ export function farLight(places: Float32Array, light: Float32Array, count: numbe
   const cells = n[0] * n[1] * n[2];
   const sums = new Float32Array(cells * 4);
   const weight = new Float32Array(cells);
+  return { min, n, cells, sums, weight };
+}
+export function farAdd(into: FarSums, places: Float32Array, light: Float32Array, from: number, to: number, gain: number, whole = false, F: FarRule = farRule()): void {
+  const { min, n, sums, weight } = into;
+  const cell = F.cell;
+  const reach = F.reach;
   const steps = farSteps(whole, F);
   const toStep = FAR_STEPS / (reach * reach);
-  for (let i = 0; i < count; i += 1) {
+  for (let i = from; i < to; i += 1) {
     const x = places[i * 4]!;
     const y = places[i * 4 + 1]!;
     const z = places[i * 4 + 2]!;
@@ -328,13 +349,16 @@ export function farLight(places: Float32Array, light: Float32Array, count: numbe
       }
     }
   }
+}
+export function farEnd(into: FarSums): Uint16Array {
+  const { cells, sums, weight } = into;
   const data = new Uint16Array(cells * 4);
   for (let o = 0; o < cells; o += 1) {
     const w = weight[o]!;
     if (w > 0) sums[o * 4 + 3] = sums[o * 4 + 3]! / w;
     for (let a = 0; a < 4; a += 1) data[o * 4 + a] = THREE.DataUtils.toHalfFloat(sums[o * 4 + a]!);
   }
-  return { data, sums, min, n };
+  return data;
 }
 
 /** How many bulbs a place reads at a quality level's detail. */
@@ -498,6 +522,42 @@ export function farScaled(picture: Uint16Array, by: readonly [number, number, nu
   return out;
 }
 
+// Every half float as the number it stands for, made once: for adding to a picture that stands, cell by cell.
+let halfValues: Float32Array | null = null;
+function halves(): Float32Array {
+  if (!halfValues) {
+    halfValues = new Float32Array(65536);
+    for (let i = 0; i < 65536; i += 1) halfValues[i] = THREE.DataUtils.fromHalfFloat(i);
+  }
+  return halfValues;
+}
+
+// The frames of the live page, for the far light in slices (the word farslice): every part of a tree asks the
+// pool before it is drawn, many times a frame, and a frame is to add lamps once. Where the page has a frame call
+// the frames are counted by it, for as long as a pool asks; where it has none (node), the far clock tells them.
+let sliceFrame = 0;
+let sliceAsked = false;
+let sliceRuns = false;
+const sliceTick = (): void => {
+  sliceFrame += 1;
+  if (sliceAsked) {
+    sliceAsked = false;
+    requestAnimationFrame(sliceTick);
+  } else sliceRuns = false;
+};
+/** The frame's mark for a pool that makes its far light in slices: the frame's number, or the far clock's reading; null where there is neither. */
+function sliceMark(): { byFrame: boolean; at: number } | null {
+  if (typeof requestAnimationFrame === 'function') {
+    sliceAsked = true;
+    if (!sliceRuns) {
+      sliceRuns = true;
+      requestAnimationFrame(sliceTick);
+    }
+    return { byFrame: true, at: sliceFrame };
+  }
+  return restClock ? { byFrame: false, at: restClock() } : null;
+}
+
 /** How near a place's light must be to the one ratio for the far light to be rescaled, as a share of the brightest place's light. */
 export const FAR_SCALE_WITHIN = 1e-5;
 
@@ -532,7 +592,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
   let places = new Float32Array(4);
   // The far light: the colours it was made with, their brightness summed, and how bright the bulbs are now beside that.
   let farStale = true;
-  let farBuilt = new Float32Array(3);
+  let farBuilt: Float32Array = new Float32Array(3);
   let farSum = 0;
   let farScale = 0;
   let farBytes = 8;
@@ -545,6 +605,22 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
   let farBase: { count: number; places: Float32Array; light: Float32Array; picture: Uint16Array; min: [number, number, number]; n: [number, number, number]; gain: number; rule: string; whole: boolean } | null = null;
   let farIsScaled = false;
   let farScaledTimes = 0;
+  // The far light in slices (the word farslice; decision (1725)). `farStands`: the picture that stands, the
+  // strands it holds with each one's light as it was made with, and what it was made for. `farJob`: the far light
+  // being made, some lamps a frame: `own`, one strand alone that came lamp on lamp with the picture that stands,
+  // to be added to it; or every lamp from nothing. `farOwn`: such a strand's own picture, kept in hand until the
+  // strand stands alone (its sums first; its half floats from the frame after the landing). `farSlicing`: the
+  // picture that stood stands while the new one is being made.
+  interface FarMade { data: Uint16Array; min: [number, number, number]; n: [number, number, number] }
+  interface FarFor { gain: number; rule: string; kind: boolean }
+  interface FarStands extends FarFor { sources: PoolSource[]; counts: number[]; light: Float32Array[]; made: FarMade; lay: boolean; places: Float32Array }
+  interface FarJob extends FarFor { own: PoolSource | null; onto: FarStands; places: Float32Array; light: Float32Array; count: number; next: number; into: FarSums; far: FarRule; byFrame: boolean; at: number }
+  let farStands: FarStands | null = null;
+  let farJob: FarJob | null = null;
+  let farOwn: (FarFor & { source: PoolSource; light: Float32Array; into: FarSums | null; made: FarMade | null; byFrame: boolean; at: number }) | null = null;
+  let farSlicing = false;
+  let farSlicedTimes = 0;
+  let farAdded = 0;
   // The far light at rest (decision (361), point 7; lookSettings.lights.farRest). A strand of 800 takes the far
   // light a tenth of a second and more to make, and a hand that drags the amount passes stop after stop: made at
   // each, the page stood still at each. On a frame of the live page a change of the strands finds the far light
@@ -591,10 +667,13 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     for (const h of held) knee = Math.max(knee, h.source.knee ? h.source.knee() : 0);
     uniforms.uBulbKnee.value.set(knee * uniforms.uBulbPool.value.x, lookSettings.lights.sparkleTwo.bend);
     // While the far light of the amount before is shown, it is read by the rule it was made by.
-    const by = farWaits ? farOf : amount;
+    const by = farWaits || farSlicing ? farOf : amount;
     uniforms.uFarShape.value.set(FAR.core * FAR.core, 1 / by.far.fade, 1 / (by.far.reach * by.far.reach), by.strength * P.soft * P.soft * back);
     // Two strands that pass each other (the word farpass): their far light together is one strand's.
-    const pass = held.length > 1 ? farPassShare(held.map((h) => h.source.strand.count), whole) : 1;
+    // The word farslice: while the picture that stood stands for strands that came or went since (it waits, or
+    // the new one is being made), the share is that of the strands the picture holds, until the new one lands.
+    const stands = !whole && farStale && farStands !== null && lookOn('farslice') ? farStands.counts : null;
+    const pass = stands ? farPassShare(stands, whole) : held.length > 1 ? farPassShare(held.map((h) => h.source.strand.count), whole) : 1;
     uniforms.uBulbFar.value.set(bulbFar.on && shown ? farScale * back * pass : 0, shown ? from : 0, shown ? to : 1, FAR.edge);
     // The warm pool (the look word `warm`; the needles' shader alone reads it): where a place reads lamps of its
     // own, what a lamp's near light on a needle is multiplied by and the share of the far light a needle takes.
@@ -647,6 +726,119 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     for (let i = 0; i < B.count * 3; i += 1) if (Math.abs(now[i]! - B.light[i]! * by[i % 3]!) > within) return null;
     return by;
   };
+  const sumOf = (light: Float32Array): number => {
+    let sum = 0;
+    for (let i = 0; i < light.length; i += 3) sum += lumaOf(light[i]!, light[i + 1]!, light[i + 2]!);
+    return sum;
+  };
+  // The picture made in one go and the lamps it was made with, for the next rescaling (the word farscale).
+  const baseOf = (made: FarMade, gain: number): typeof farBase => {
+    const count = held[0] ? held[0].source.strand.count : 0;
+    return oneLay() ? { count, places: places.slice(0, count * 4), light: lightByPlace(count), picture: made.data, min: made.min, n: made.n, gain, rule: ruleOf(amount.far), whole: reads === 0 } : null;
+  };
+  // A frame adds lamps once, however many parts ask: whether this asking is in a later frame than `last`.
+  const sliceDue = (last: { byFrame: boolean; at: number }, mark: { byFrame: boolean; at: number }): boolean =>
+    last.byFrame !== mark.byFrame || (mark.byFrame ? mark.at !== last.at : mark.at < last.at || mark.at - last.at >= lookSettings.lights.farSlice.ms);
+  // The word farslice: the far light that is due (farBuilt holds the lamps as they stand now), made over several
+  // frames. Gives the picture to put in place in this frame, null while the one that stood is to stand on, and
+  // nothing at all where the far light is to be made whole (no frame can be told from the next).
+  const farSliced = (gain: number): FarMade | null | undefined => {
+    const S = farStands!;
+    const now: FarFor = { gain, rule: ruleOf(amount.far), kind: reads === 0 };
+    const fits = (o: FarFor): boolean => o.gain === now.gain && o.rule === now.rule && o.kind === now.kind;
+    const landed = (made: FarMade, light: Float32Array, whole1: boolean): FarMade => {
+      farBuilt = light;
+      farSum = sumOf(light);
+      farJob = null;
+      farIsScaled = true;
+      farSlicedTimes += 1;
+      // A picture of every lamp held, from nothing, is a picture made whole: the next rescaling is from it.
+      if (whole1) farBase = baseOf(made, gain);
+      return made;
+    };
+    // One strand alone whose own picture is in hand: it stands at once.
+    const only = held.length === 1 ? held[0]!.source : null;
+    if (only && farOwn && farOwn.source === only && fits(farOwn)) {
+      const own = farOwn;
+      farOwn = null;
+      return landed(own.made ?? { data: farEnd(own.into!), min: own.into!.min, n: own.into!.n }, own.light, true);
+    }
+    // The strand that came since the picture that stands was made, if it is the one, the last, and lamp on lamp with it.
+    const comer = (): Held | null => {
+      const last = held[held.length - 1];
+      if (!last || !S.lay || !fits(S) || held.length !== S.sources.length + 1 || last.source.strand.count !== S.counts[0]) return null;
+      for (let i = 0; i < S.sources.length; i += 1) if (held[i]!.source !== S.sources[i]) return null;
+      for (let i = 0; i < S.places.length; i += 1) if (places[last.first * 4 + i] !== S.places[i]) return null;
+      return last;
+    };
+    let job = farJob;
+    if (job) {
+      const stillOwn = job.own !== null && (only === job.own || (job.onto === S && comer()?.source === job.own));
+      if (!fits(job) || !(job.own ? stillOwn : job.places === places)) job = null;
+    }
+    const mark = sliceMark();
+    if (!mark) {
+      farJob = null;
+      return undefined;
+    }
+    if (!job) {
+      const one = comer();
+      const count = one ? one.source.strand.count : total;
+      const at = one ? one.first : 0;
+      const of = one ? places.slice(at * 4, (at + count) * 4) : places;
+      job = { ...now, own: one ? one.source : null, onto: S, places: of, light: one ? farBuilt.slice(at * 3, (at + count) * 3) : farBuilt, count, next: 0, into: farBegin(of, count, amount.far), far: amount.far, byFrame: mark.byFrame, at: mark.at };
+      // The strand alone lies in the box of the picture it is to be added to, or it is no such strand.
+      if (one && (job.into.n.some((v, a) => v !== S.made.n[a]) || job.into.min.some((v, a) => v !== S.made.min[a]))) {
+        job.own = null;
+        job.places = places;
+        job.light = farBuilt;
+        job.count = total;
+        job.into = farBegin(places, total, amount.far);
+      }
+      farJob = job;
+      // The picture that stood stands on at the level it had; the frame that begins the making adds no lamp.
+      if (!farStale) {
+        farKept = farScale;
+        farStale = true;
+      }
+      return null;
+    }
+    farJob = job;
+    if (!sliceDue(job, mark)) return null;
+    job.byFrame = mark.byFrame;
+    job.at = mark.at;
+    if (job.next < job.count) {
+      const to = Math.min(job.count, job.next + (reads >= 4 ? lookSettings.lights.farSlice.high : lookSettings.lights.farSlice.low));
+      farAdd(job.into, job.places, job.light, job.next, to, job.gain, job.kind, job.far);
+      farAdded += to - job.next;
+      job.next = to;
+      return null;
+    }
+    // Every lamp is in: the picture lands in a frame of its own.
+    if (!job.own || only === job.own) return landed({ data: farEnd(job.into), min: job.into.min, n: job.into.n }, job.light, true);
+    // The strand's own sums go in hand (its half floats are made in the frame after, see sync); what lands is the
+    // picture that stands with the strand added, cell by cell. How far up the strand a cell's lamps are is the
+    // same for strands lamp on lamp, and stands as it stood; so does a cell no lamp of the comer reaches.
+    farOwn = { ...now, source: job.own, light: job.light, into: job.into, made: null, byFrame: mark.byFrame, at: mark.at };
+    const was = S.made.data;
+    const { sums, weight } = job.into;
+    const both = new Uint16Array(was);
+    const of = halves();
+    for (let c = 0, o = 0; o < was.length; c += 1, o += 4) {
+      if (!(weight[c]! > 0)) continue;
+      both[o] = THREE.DataUtils.toHalfFloat(of[was[o]!]! + sums[o]!);
+      both[o + 1] = THREE.DataUtils.toHalfFloat(of[was[o + 1]!]! + sums[o + 1]!);
+      both[o + 2] = THREE.DataUtils.toHalfFloat(of[was[o + 2]!]! + sums[o + 2]!);
+    }
+    const light = new Float32Array(total * 3);
+    let o = 0;
+    for (const block of S.light) {
+      light.set(block, o);
+      o += block.length;
+    }
+    light.set(job.light, o);
+    return landed({ data: both, min: job.into.min, n: job.into.n }, light, false);
+  };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
   const farFollows = (): void => {
@@ -687,18 +879,35 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       // The word farscale: on a frame of the live page the picture made whole last is rescaled where that is the
       // same far light (farRatio); everywhere else, and on every kept frame, it is made whole as ever.
       const by = farRatio(gain);
-      let made: { data: Uint16Array; min: [number, number, number]; n: [number, number, number] };
+      let made: FarMade;
       if (by && farBase) {
         made = { data: farScaled(farBase.picture, by), min: farBase.min, n: farBase.n };
         farIsScaled = true;
         farScaledTimes += 1;
+        farJob = null;
+        farOwn = null;
       } else {
-        made = farLight(places, farBuilt, total, gain, reads === 0, amount.far);
-        farMade += 1;
-        farIsScaled = false;
-        const count = held[0] ? held[0].source.strand.count : 0;
-        farBase = oneLay() ? { count, places: places.slice(0, count * 4), light: lightByPlace(count), picture: made.data, min: made.min, n: made.n, gain, rule: ruleOf(amount.far), whole: reads === 0 } : null;
+        // The word farslice: on a frame of the live page, once a picture stands, what is due is made over several
+        // frames (farSliced) and the picture that stood stands on meanwhile. A kept frame, and the first strand
+        // on a tree, make it whole in this frame as ever, and what was half made is dropped.
+        const sliced = !whole && farStands !== null && lookOn('farslice') ? farSliced(gain) : undefined;
+        if (sliced === null) {
+          farSlicing = true;
+          farHeld();
+          return;
+        }
+        if (sliced) made = sliced;
+        else {
+          made = farLight(places, farBuilt, total, gain, reads === 0, amount.far);
+          farMade += 1;
+          farIsScaled = false;
+          farJob = null;
+          farOwn = null;
+          farBase = baseOf(made, gain);
+        }
       }
+      farSlicing = false;
+      farStands = { sources: held.map((h) => h.source), counts: held.map((h) => h.source.strand.count), light: held.map((h) => farBuilt.slice(h.first * 3, (h.first + h.source.strand.count) * 3)), made, lay: oneLay(), places: held[0] ? places.slice(0, held[0].source.strand.count * 4) : new Float32Array(0), gain, rule: ruleOf(amount.far), kind: reads === 0 };
       uniforms.tBulbFar.value.dispose();
       uniforms.tBulbFar.value = farTexture(made.data, made.n[0], made.n[1], made.n[2]);
       uniforms.uFarMin.value.set(made.min[0], made.min[1], made.min[2]);
@@ -808,7 +1017,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       return total > 0 ? reads : 0;
     },
     get far() {
-      return { bytes: farBytes, made: farMade, cells: farCells, scaled: farScaledTimes };
+      return { bytes: farBytes, made: farMade, cells: farCells, scaled: farScaledTimes, sliced: farSlicedTimes, added: farAdded, slicing: farSlicing };
     },
     add(source) {
       const h: Held = { source, first: 0, version: -1, from: NaN, to: NaN };
@@ -822,6 +1031,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
           const at = held.indexOf(h);
           if (at < 0) return;
           held.splice(at, 1);
+          if (farOwn && farOwn.source === source) farOwn = null;
           lay();
         },
       };
@@ -869,6 +1079,15 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       farWaits = farRests();
       if (farWaits) farHeld();
       else if (changed || (farStale && farMade > 0)) farFollows();
+      // The word farslice: a strand's own picture, in hand as sums since its landing, gets its half floats in a
+      // frame of its own, so that it can stand at once when the strand before it goes.
+      if (farOwn && !farOwn.made && !whole) {
+        const mark = sliceMark();
+        if (mark && sliceDue(farOwn, mark) && farOwn.into) {
+          farOwn.made = { data: farEnd(farOwn.into), min: farOwn.into.min, n: farOwn.into.n };
+          farOwn.into = null;
+        }
+      }
       told();
     },
     setWhole(on) {
@@ -883,13 +1102,16 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     middle: heightFt * 0.3048 * 0.5,
     small(pixelsAMetre) {
       // While the far light of the amount before is shown, the lift is that amount's too.
-      const next = total > 0 && reads === 0 ? phoneLift(pixelsAMetre, (farWaits ? farOf : amount).share) : 1;
+      const next = total > 0 && reads === 0 ? phoneLift(pixelsAMetre, (farWaits || farSlicing ? farOf : amount).share) : 1;
       if (next === lift) return;
       lift = next;
       uniforms.uBulbWarm.value.y = warmFar * lift;
     },
     dispose() {
       held.length = 0;
+      farJob = null;
+      farOwn = null;
+      farStands = null;
       uniforms.tBulbCells.value.dispose();
       uniforms.tBulbs.value.dispose();
       uniforms.tBulbFar.value.dispose();
