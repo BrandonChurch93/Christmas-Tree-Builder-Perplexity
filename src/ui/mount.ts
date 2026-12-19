@@ -456,6 +456,10 @@ export function mountUi(host: UiHost): Ui {
         placeAbove();
         handFree();
         railShow();
+        // The list's fade too: while the page loads the panel is not drawn (ui.css, display none), so the fade
+        // reckoned at the first drawing read a list with no box and stayed off until the first scroll. MEASURED at
+        // 844 by 390 by finger (hold jA, 4c4ed88b): 305 of 586 px of the list shown and no fade at its foot.
+        moreNow();
       }) : null;
   // The row under the fold follows the list's end whenever a row of the list, or the list's own window, changes its
   // box (decision (1553), 2). MEASURED at 390 by 844 by finger under reduced motion (hold pA, 15118607): the fit's
