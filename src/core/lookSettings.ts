@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'nearclothe' | 'nearunder' | 'neartwig' | 'twigslim' | 'highclothe' | 'hightwig' | 'farpass' | 'restlimb' | 'sparkletwo' | 'farscale' | 'farslice' | 'farshare' | 'lowlimb' | 'lowmove';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'nearclothe' | 'nearunder' | 'neartwig' | 'twigslim' | 'highclothe' | 'hightwig' | 'farpass' | 'restlimb' | 'sparkletwo' | 'farscale' | 'farslice' | 'farshare' | 'lowlimb' | 'lowmove' | 'restdash';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'nearclothe', 'nearunder', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb', 'sparkletwo', 'farscale', 'farslice', 'farshare', 'lowlimb', 'lowmove'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'nearclothe', 'nearunder', 'neartwig', 'twigslim', 'highclothe', 'hightwig', 'farpass', 'restlimb', 'sparkletwo', 'farscale', 'farslice', 'farshare', 'lowlimb', 'lowmove', 'restdash'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -318,6 +318,23 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * takes: the two meshes and High's paint, the same triangles. Without lowlimb it does nothing. A mirror's
  * picture, a kept frame and a frame no loop marked stay as they are. ?look=all,-lowmove: the rest alone;
  * ?look=all,-lowlimb: neither.
+ *
+ * THE SMOOTHING OF A LEVEL DASH ALONE AT A LOWER LEVEL'S REST (decision (1666); a TRIAL, the word `restdash`, off
+ * and outside the word all; propose only; carried to today's base by decision (1763)). DRAWN Dec 18 on a tablet at
+ * Medium, nearest view: the far cards' edges stand as short dashes at rest (window A: 83 at 2 samples, 72 at 4)
+ * where the move shows 29, because the finish pass smooths a frame of one sample alone (src/core/renderer.ts) and
+ * two or four samples do not smooth a card's cut edge away. Smoothing the whole resting frame as the move's is
+ * (the trial word restsmooth, never joined) took the dashes down to the move's (72 to 28) and the rest's sharpness
+ * with them (needles 18.2 to 10.9, under the move's 12.0). This word smooths only where a level dash stands: a dot
+ * that is lighter (or darker) than the dot over it and the dot under it by smooth.dash.from as the eye has it,
+ * alone or with one dot of its own light over or under it, in a level run of smooth.dash.run such dots or more.
+ * Such a dot goes smooth.dash.weight of the way to the dots that bound it. A bright dot (smooth.dash.bright) and a
+ * dash with no green at it (smooth.dash.green) are left: DRAWN, without them the bead string's thread faded where
+ * it runs level, and one changed dot in ten lay on a bead's rim, a cord or a ball's edge. Every other dot of the
+ * picture is its own to the last bit. Bound: High takes nothing (the level's ask of 1), a kept frame takes nothing
+ * (a film frame at every tier, a pin, a capture's still: the scene's mark frameKept, read before the first
+ * sample), a rest of more than smooth.restMost samples and a frame of one sample take nothing of it, and without
+ * the word every frame is as it is. One shader text more, compiled only with the word on. ?look=all,restdash.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -3097,6 +3114,22 @@ export const lookSettings = {
      * makes are the same or fewer: no frame is slower for it.
      */
     mild: { from: 0.1, share: 0.35, span: 8 },
+    /**
+     * THE SMOOTHING OF A LEVEL DASH ALONE (the trial word `restdash`, above). `dashOn`: the word is on and the level
+     * that stands asks less detail than High's 1. `dash.from`: the least step of brightness (0 to 1, as the eye
+     * has it) to the dot over and the dot under that makes a dot one of a dash. `dash.weight`: how far such a dot
+     * goes to the dots that bound it (0 not at all, 1 wholly). `dash.run`: the least dots side by side that are a
+     * dash (2 to 4). `dash.bright`: the bright mark as the eye has it; a dot whose column of five reaches it is a
+     * thing (a thread, a lamp, a glint) and is left. `dash.green`: a light dash is of the fir where the dot itself is
+     * green, a dark one where a dot that bounds it is: green no less than red and over blue by this factor; no
+     * other is touched (a bead's rim, a ball's edge, a thread). `restMost`: the most samples of a resting frame that
+     * take it; a frame of more smooths itself. Read by restDashed and SMOOTH_DASH_GLSL (src/core/smoothOne.ts).
+     */
+    get dashOn(): boolean {
+      return lookOn('restdash') && lookDetail < 1;
+    },
+    dash: { from: 0.045, weight: 0.75, run: 3, bright: 0.65, green: 1.3 },
+    restMost: 4,
     /**
      * The look word `dot` (row 139, decision (474); kept: off by itself, on under the word all by decision (486)): where the brightest of a pixel's five
      * (itself and its four corners) is a bright thing and the smoothing makes the pixel brighter than it was, what

@@ -9,7 +9,7 @@ import { lookOn, lookSettings, type HaloNumbers } from './lookSettings';
 import { noiseSeedGlsl } from './noiseSeeds';
 import { lensSample, pixelJitter, shutterSample } from './sampler';
 import { sampleShare } from './samplePattern';
-import { KEEN_GLSL, SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, canvasRatio, dotHoldOf, keenRuleAt, otherFinishText } from './smoothOne';
+import { KEEN_GLSL, SMOOTH_DASH_GLSL, SMOOTH_ONE_DOT_GLSL, SMOOTH_ONE_GLSL, canvasRatio, dotHoldOf, keenRuleAt, otherFinishText, restDashed } from './smoothOne';
 import { viewOffset, type LensShift } from './shift';
 
 /** The parts of the register (parts/PARTS.json) this file stands in for. Read by `npm run parts`. */
@@ -352,6 +352,8 @@ const GLOW_LEVELS = 6;
 // The look word `dot` (row 139): the finish with the smoothing's hold in it. A text of its own, so that the finish
 // without the word is the same to the letter; drawn only for a frame of one sample with the word on.
 const FINISH_DOT_FRAG = FINISH_FRAG.replace(SMOOTH_ONE_GLSL, SMOOTH_ONE_DOT_GLSL);
+// The finish with the trial word `restdash` (lookSettings.ts): the dash rule in the place of the move's smoothing.
+const FINISH_DASH_FRAG = FINISH_FRAG.replace(SMOOTH_ONE_GLSL, SMOOTH_DASH_GLSL);
 
 /**
  * How many of the glow's levels a halo takes, of `levels`: up to the last whose gain is over 0 in any of the rules
@@ -397,6 +399,7 @@ export class Renderer {
   private readonly upMarkMat: THREE.ShaderMaterial;
   private readonly finishMat: THREE.ShaderMaterial;
   private readonly finishDotMat: THREE.ShaderMaterial;
+  private readonly finishDashMat: THREE.ShaderMaterial;
   /** Whether the finish's other text has been compiled (the look word `dot`; otherFinishText). */
   private finishBoth = false;
 
@@ -469,6 +472,8 @@ export class Renderer {
     });
     // The finish with the look word `dot`: the same uniforms, each the very one of the finish, and the hold. Compiled with the word on only.
     this.finishDotMat = pass(FINISH_DOT_FRAG, { ...this.finishMat.uniforms, uSmoothHold: { value: new THREE.Vector3(1, 1, 1) } });
+    // The finish with the trial word `restdash`: the same uniforms, each the very one of the finish, and the dash rule. Compiled with the word on only, at the first resting frame that takes it.
+    this.finishDashMat = pass(FINISH_DASH_FRAG, { ...this.finishMat.uniforms, uDashRule: { value: new THREE.Vector4(1, 0, 4, 0) }, uDashGreen: { value: 1 } });
 
     this.quad = new THREE.Mesh(geo, this.copyMat);
     this.quad.frustumCulled = false;
@@ -598,6 +603,9 @@ export class Renderer {
     const gl = this.gl;
     const { width, height } = this;
     const n = Math.max(1, Math.floor(req.samples));
+    // The trial word restdash (lookSettings.ts): whether this frame is a kept one, read here, before the first
+    // sample: the fir takes the scene's mark off as it is drawn.
+    const keptFrame = src.scene.userData.frameKept === true;
     // A single sample has nothing to average over: the finish pass smooths it (below). smoothOne is false (row 90).
     const sceneRT = this.sceneTarget(n === 1 && this.smoothOne ? 4 : 0);
     // More than one sample is summed in a buffer of its own, made by the first such frame at this size. One sample
@@ -751,7 +759,16 @@ export class Renderer {
     // The look word dot: a one-sample frame's smoothing holds what it adds to a pixel (row 139).
     const dot = u.uSmooth!.value === 1 && lookOn('dot');
     if (dot) (this.finishDotMat.uniforms.uSmoothHold!.value as THREE.Vector3).fromArray(dotHoldOf(smooth.dot));
-    this.blit(dot ? this.finishDotMat : this.finishMat, null);
+    // The trial word restdash: a live frame at rest of a few samples, under High, has its level dashes smoothed and
+    // no other dot touched. Not on a kept frame, not on a frame of one sample.
+    const dash = smooth.one && restDashed(n, keptFrame, smooth);
+    if (dash) {
+      u.uSmooth!.value = 1;
+      (this.finishDashMat.uniforms.uDashRule!.value as THREE.Vector4).set(smooth.dash.from, smooth.dash.weight, smooth.dash.run, smooth.dash.bright);
+      this.finishDashMat.uniforms.uDashGreen!.value = smooth.dash.green;
+    }
+    if (dash) this.blit(this.finishDashMat, null);
+    else this.blit(dot ? this.finishDotMat : this.finishMat, null);
     // With the word on, the text this frame did not draw is compiled once, at the first frame, behind the preloader.
     const other = this.finishBoth ? null : otherFinishText(lookOn('dot'), dot);
     if (other) {
