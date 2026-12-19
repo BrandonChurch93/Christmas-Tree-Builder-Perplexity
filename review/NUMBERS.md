@@ -21,10 +21,10 @@ of `out/status/` is named by its number: its file name is the record. Rows are a
 | one tree and one room, no stand-in | The interface | `src/app/release.ts` | 1 to 2 |
 | two pills, four tiles whole | The interface | `out/status/` Screenshot 701 | file name and the line under its pictures |
 | desktop, laptop, tablet and phone sizes | The interface | `config/showcase.json` | 68 to 87 |
-| #F4ECDD, #FFFBF0, #D9AE6A, #F0CE93, #B8873F, #1C140A | Colour | `src/ui/ui.css` | 4, 10, 11, 12, 13, 14 |
-| Ink at 0.15 (the line) | Colour | `src/ui/ui.css` | 15 |
-| 24, 19, 15 at 0.76 and 13, 11, 9 at 0.84 (the glass) | Colour | `src/ui/ui.css` | 17, 18 |
-| #0B0907 (the ground) | Colour | `src/ui/ui.css` | 30 |
+| #F4ECDD, #FFFBF0, #D9AE6A, #F0CE93, #B8873F, #1C140A | Color | `src/ui/ui.css` | 4, 10, 11, 12, 13, 14 |
+| Ink at 0.15 (the line) | Color | `src/ui/ui.css` | 15 |
+| 24, 19, 15 at 0.76 and 13, 11, 9 at 0.84 (the glass) | Color | `src/ui/ui.css` | 17, 18 |
+| #0B0907 (the ground) | Color | `src/ui/ui.css` | 30 |
 | The ten ornament colours of the sample | Controls | `config/showcase.json` | 467 to 507 |
 | Boska 300 (the title) | Type | `src/ui/ui.css` | 419 |
 | Satoshi 300, spaced 0.15 em | Type | `src/ui/ui.css` | 69 |

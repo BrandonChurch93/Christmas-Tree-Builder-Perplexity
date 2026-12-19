@@ -8,7 +8,7 @@
   // has come. A press before then is kept and the film starts when it can.
   var player = $('player'), video = $('film'), go = $('go'), play = $('play'), pos = $('pos'), clock = $('clock'),
     load = $('load'), sound = $('sound');
-  var ready = false, wanted = false, dragging = false;
+  var ready = false, wanted = false, dragging = false, plain = false;
   var mb = function (n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0); };
   var mmss = function (s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
   var say = function (t) { load.textContent = t; };
@@ -24,8 +24,8 @@
     player.setAttribute('data-state', on ? 'playing' : 'paused');
     play.setAttribute('aria-label', on ? 'Pause the film' : 'Play the film');
     go.setAttribute('aria-label', on ? 'Pause the film' : 'Play the film');
-    play.querySelector('.i-play').hidden = on;
-    play.querySelector('.i-pause').hidden = !on;
+    var a = play.querySelector('.i-play'), b = play.querySelector('.i-pause');
+    if (on) { a.setAttribute('hidden', ''); b.removeAttribute('hidden'); } else { b.setAttribute('hidden', ''); a.removeAttribute('hidden'); }
   };
   var start = function () {
     var p = video.play();
@@ -40,6 +40,7 @@
     if (video.paused || video.ended) { start(); } else { video.pause(); }
   };
   var use = function (src) {
+    video.preload = 'auto';
     video.src = src;
     video.load();
     ready = true;
@@ -89,7 +90,13 @@
     video.addEventListener('timeupdate', paint);
     video.addEventListener('loadedmetadata', paint);
     video.addEventListener('durationchange', paint);
-    video.addEventListener('error', function () { if (ready) { say('The film could not be played in this browser.'); } });
+    video.addEventListener('error', function () {
+      if (!ready) { return; }
+      // A browser that will not play the loaded copy is handed the file itself, once.
+      var url = video.getAttribute('data-src');
+      if (!plain && video.src.indexOf('blob:') === 0) { plain = true; wanted = wanted || !video.paused; use(url); return; }
+      say('The film could not be played in this browser.');
+    });
     pos.addEventListener('input', function () {
       dragging = true;
       pos.style.setProperty('--f', String(pos.value / 1000));

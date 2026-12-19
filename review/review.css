@@ -95,7 +95,9 @@ main{margin-left:calc(var(--inset) + var(--rail-w));padding:var(--inset) clamp(1
 .sld input[type="range"]:disabled{cursor:default}
 .sld input[type="range"]:disabled::-webkit-slider-thumb{background:var(--ink-3);box-shadow:none}
 .sld input[type="range"]:disabled::-moz-range-thumb{background:var(--ink-3);box-shadow:none}
-.load{padding:0 1rem .8rem 1.15rem;font-size:.8125rem;letter-spacing:.03em;color:var(--ink-2);min-height:2.1rem}
+/* How much of the film has come: a line on the poster's foot, gone when the film is whole. */
+.load{position:absolute;left:.75rem;bottom:.75rem;max-width:calc(100% - 1.5rem);margin:0;padding:.4rem .8rem;border-radius:.75rem;border:1px solid var(--line);background:rgba(18,15,12,.78);font-size:.8125rem;line-height:1.35;letter-spacing:.03em;color:var(--ink);pointer-events:none}
+.load:empty{display:none}
 
 .intro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem 3rem;align-items:end;padding:clamp(2rem,5vw,3.5rem) 0 0}
 h1{font-family:var(--font-display);font-weight:300;font-size:clamp(2.5rem,6vw,4.25rem);line-height:1.05;letter-spacing:.01em;color:var(--ink)}
