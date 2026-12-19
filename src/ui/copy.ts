@@ -220,14 +220,28 @@ export const copy = {
     moveArmedTouch: 'Tap a branch to move it there',
     copyArmed: 'Click a branch to hang a copy',
     copyArmedTouch: 'Tap a branch to hang a copy',
-    /** Under the ring of the first ball hung in a visit, whose bar is away until it is pressed (decision (1466), 4). */
-    pressHung: 'Click an ornament to move or remove it',
-    pressHungTouch: 'Tap an ornament to move or remove it',
+    /**
+     * Under the ring of the first ball hung in a visit, whose bar is away until it is pressed (decision (1466), 4).
+     * It names the change too (decision (1520), 2): a pressed ball takes what the panel is pressed to.
+     */
+    pressHung: 'Click an ornament to change, move or remove it',
+    pressHungTouch: 'Tap an ornament to change, move or remove it',
+    /**
+     * The line as it stood before, for a window too narrow to hold the longer one whole on its one line
+     * ((1520), 2: the type is not made smaller; src/ui/marker.ts, wordFits).
+     */
+    pressHungShort: 'Click an ornament to move or remove it',
+    pressHungTouchShort: 'Tap an ornament to move or remove it',
     /** Said when Move or Duplicate stops waiting because the design or the step was changed by another control. */
     moveOff: 'Move is off.',
     copyOff: 'Duplicate is off.',
     /** No free hang point is left where this piece fits, anywhere on the tree. */
     noRoom: 'No room left for this one. Take one off, or pick a smaller size.',
+    /**
+     * Room is left on the tree for this piece, yet none in sight within reach of this tap (decision (1509), point 7;
+     * src/scenes/landing.ts, roomLeft). Nothing need come off: another branch, or another side of the tree, has it.
+     */
+    noneHere: 'No free spot here. Try another branch, or turn the tree.',
     startOverTitle: 'Start over',
     startOverBody: 'This clears your tree. Undo brings it back.',
     startOverConfirm: 'Start over',

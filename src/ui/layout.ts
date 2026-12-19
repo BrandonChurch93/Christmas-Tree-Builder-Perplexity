@@ -179,6 +179,21 @@ export function listAtEnd(scrollTop: number, clientHeight: number, scrollHeight:
 /** How far a list may stand over its box and still count as fitting: the empty foot under its last row. */
 export const LIST_FIT_PX = 6;
 
+/** How far the one list of a sheet (or of a phone on its side) may stand over its box before it counts as holding more below. */
+export const MORE_BELOW_PX = 4;
+
+/**
+ * The fade at the foot of a content that is one list (a sheet's, or a phone's on its side: ui.css, #content.more):
+ * on while more of the list lies under the foot, and lifted where the list has been pushed to its end, as a list's
+ * own fade is (listAtEnd). Decision (1545), 2: the phone's sheet holds the Size row under its fold; the fade is the
+ * sign that more lies below, and with the list pushed to its end the row reads whole. A list that has not been
+ * pushed is judged as it always was, by its length alone: no page at rest changes with this rule.
+ */
+export function moreBelow(oneList: boolean, scrollTop: number, clientHeight: number, scrollHeight: number): boolean {
+  if (!oneList || ![scrollTop, clientHeight, scrollHeight].every(Number.isFinite)) return false;
+  return scrollHeight > clientHeight + MORE_BELOW_PX && !(scrollTop > 0 && listAtEnd(scrollTop, clientHeight, scrollHeight));
+}
+
 /**
  * A list of several families that does not fit whole shows the chosen family alone (decision (1191), B, R10: at
  * 1440 by 900 and at 1194 by 834 the Ornaments step showed the Glass rows and, under them, the Shaped row cut to a

@@ -4,12 +4,15 @@
 // functions are pure, and tests/ui-actions.test.ts holds every control to them.
 import { lightStops } from './amount';
 import { copy } from './copy';
-import { LAMP_LEVELS, designFromTheme, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
+import { LAMP_LEVELS, designFromTheme, familyOf, lampLevel, lampName, openingDesign, removeOrnament, sameDesign, type Catalogue, type Defaults, type Design } from '../app/design';
 import { hash01 } from '../core/random';
 import { editDesign, type Edit } from '../scenes/edits';
+import { roomLeft } from '../scenes/landing';
 import { copyOrnament, fillDesign, moveOrnament, placeOrnament, type Kind } from '../scenes/placing';
 import { themeDesign } from '../scenes/themes';
 import { aroundFor, strandBulbs, treeOf } from '../scenes/trees';
+import { ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
+import { hangPoint } from '../world/tree/grow';
 
 export interface Ctx {
   cat: Catalogue;
@@ -61,11 +64,35 @@ export function applyHang(design: Design, at: number, kind: Kind, ctx: Ctx): Out
 }
 
 /**
+ * A ball of this design and size hung on point `at`, as the world hangs it (src/world/ornaments/standin.ts): how far
+ * its middle lies below the hang point and how wide it is, in metres. The ring under the mouse is drawn by it
+ * (src/ui/land.ts, landBall), so the ring lies on the ball the click will hang and is as wide as that ball. It only
+ * reads the world's rule: where the ball goes is the scene's to say (src/scenes/landing.ts).
+ */
+export function hangDrop(design: Design, at: number, kind: Pick<Kind, 'design' | 'size'>, ctx: Ctx): { drop: number; width: number } {
+  const tree = treeOf(design.species, design.heightFt, ctx.seed);
+  const middle = ornamentCentre(tree, { at, family: familyOf(kind.design, ctx.cat), size: kind.size });
+  return { drop: hangPoint(tree, at).y - middle[1], width: ornamentWidth(kind.size) };
+}
+
+/**
  * The words for a hang, a move or a copy that found no place: the tree carries all it may, or no free hang point is
  * left where this piece fits. Nothing was hung either way.
  */
 export function noRoomWords(design: Design, cat: Catalogue): string {
   return design.ornaments.length >= cat.ornamentMax ? copy.added.treeFull : copy.added.noRoom;
+}
+
+/**
+ * The true line after a tap that hung or moved nothing (decision (1509), point 7). The scene says whether the tree
+ * has a place for this piece at all, in sight or out of it (src/scenes/landing.ts, roomLeft). It has: "No free spot
+ * here", so the visitor taps elsewhere or turns the tree and takes nothing off. It has not: the old lines, the tree
+ * is full or no room is left for this one. `from` is the hang point of the ball a Move carries, -1 for a hang or a
+ * copy of `kind`.
+ */
+export function noPlaceWords(design: Design, kind: Kind | null, from: number, ctx: Ctx): string {
+  if (roomLeft(design, kind, from, ctx.cat, ctx.seed)) return copy.added.noneHere;
+  return from >= 0 ? copy.added.noRoom : noRoomWords(design, ctx.cat);
 }
 
 /** The ornament on a hang point given another design, finish, colour or size. One that no longer fits there is left as it was. */

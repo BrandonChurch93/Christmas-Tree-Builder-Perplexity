@@ -86,6 +86,91 @@ export function limbGeometry(tree: GrownTree): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * For every limb tube, 1 where a shoot of its own lies along it: a twig begins where the tube begins and runs the
+ * tube's way (one year's wood with its needles, grow.ts, growForked). 0 for old wood, which has shed its needles,
+ * though a side shoot may begin at its node. Counted Dec 18 on the 7.5 ft fir with the look on: 3,325 of 3,676
+ * tubes carry their own shoot; 351 are old wood (207 of them with a side shoot at their start).
+ */
+export function ownShoots(tree: GrownTree): Uint8Array {
+  const begins = new Map<string, number[]>();
+  for (let i = 0; i < tree.twigCount; i += 1) {
+    const o = i * TWIG_FLOATS;
+    const key = `${tree.twigs[o]},${tree.twigs[o + 1]},${tree.twigs[o + 2]}`;
+    const list = begins.get(key);
+    if (list) list.push(o);
+    else begins.set(key, [o]);
+  }
+  const own = new Uint8Array(tree.limbCount);
+  for (let i = 0; i < tree.limbCount; i += 1) {
+    const o = i * LIMB_FLOATS;
+    const l = tree.limbs;
+    const d: V3 = [l[o + 3]! - l[o]!, l[o + 4]! - l[o + 1]!, l[o + 5]! - l[o + 2]!];
+    const length = Math.hypot(d[0], d[1], d[2]);
+    for (const q of begins.get(`${l[o]},${l[o + 1]},${l[o + 2]}`) ?? []) {
+      if ((tree.twigs[q + 3]! * d[0] + tree.twigs[q + 4]! * d[1] + tree.twigs[q + 5]! * d[2]) / Math.max(length, 1e-9) > 0.9999) own[i] = 1;
+    }
+  }
+  return own;
+}
+
+/**
+ * The limbs' mesh as two that draw the same triangles between them (lookSettings.ts, THE CARD UNDER AND THE TWIG
+ * PAINTED; the trial word neartwig): `shoot`, the tubes a shoot of their own lies along (ownShoots:
+ * one year's wood, grow.ts), drawn with `paint`, and `old`, every other tube, drawn with the whole mesh's own
+ * material. Both read the whole mesh's corners: no corner more, only the two lists of triangles. With `widest`
+ * (the trial word twigslim) the painted tubes read corners of their own, as many, nearer their axis.
+ */
+export function splitLimbs(tree: GrownTree, whole: THREE.Mesh, paint: THREE.Material, widest: number | null = null): { old: THREE.Mesh; shoot: THREE.Mesh } {
+  const own = ownShoots(tree);
+  // The trial word twigslim (lookSettings.ts, THE TWIG THINNER THAN A NEEDLE): the painted tubes' corners, each
+  // drawn toward its tube's axis until the tube is no thicker than `widest`. A corner stands off the axis by the
+  // tube's radius along its own normal (limbGeometry), so it goes back along that normal.
+  let slim: THREE.BufferAttribute | null = null;
+  if (widest !== null) {
+    const at = Float32Array.from(whole.geometry.getAttribute('position').array);
+    const normal = whole.geometry.getAttribute('normal').array;
+    for (let i = 0; i < tree.limbCount; i += 1) {
+      if (!own[i]) continue;
+      for (let end = 0; end < 2; end += 1) {
+        const cut = tree.limbs[i * LIMB_FLOATS + 6 + end]! - widest;
+        if (cut <= 0) continue;
+        for (let side = 0; side < LIMB_SIDES; side += 1) {
+          const p = ((i * LIMB_SIDES + side) * 2 + end) * 3;
+          for (let k = 0; k < 3; k += 1) at[p + k] = at[p + k]! - normal[p + k]! * cut;
+        }
+      }
+    }
+    slim = new THREE.BufferAttribute(at, 3);
+  }
+  const index = whole.geometry.index!.array;
+  const each = LIMB_SIDES * 6;
+  const lists: [number[], number[]] = [[], []];
+  for (let i = 0; i < tree.limbCount; i += 1) {
+    const list = lists[own[i] ? 1 : 0];
+    for (let k = 0; k < each; k += 1) list.push(index[i * each + k]!);
+  }
+  const part = (list: number[], material: THREE.Material | THREE.Material[], name: string): THREE.Mesh => {
+    const g = new THREE.BufferGeometry();
+    for (const attribute of ['position', 'normal', 'color']) g.setAttribute(attribute, whole.geometry.getAttribute(attribute));
+    if (slim && material === paint) g.setAttribute('position', slim);
+    g.setIndex(list);
+    const mesh = new THREE.Mesh(g, material);
+    mesh.name = name;
+    mesh.castShadow = whole.castShadow;
+    mesh.receiveShadow = whole.receiveShadow;
+    mesh.frustumCulled = whole.frustumCulled;
+    mesh.renderOrder = whole.renderOrder;
+    mesh.layers.mask = whole.layers.mask;
+    mesh.position.copy(whole.position);
+    mesh.quaternion.copy(whole.quaternion);
+    mesh.scale.copy(whole.scale);
+    mesh.visible = false;
+    return mesh;
+  };
+  return { old: part(lists[0], whole.material, 'tree limbs (old wood)'), shoot: part(lists[1], paint, 'tree limbs (shoot wood)') };
+}
+
 /** The fixed shade of a point of the crown: 1 at the outline, darker toward the trunk. */
 function crownShade(tree: GrownTree, x: number, y: number, z: number): number {
   const depth = Math.min(1, Math.hypot(x, z) / Math.max(0.08, reachAt(tree, y)));

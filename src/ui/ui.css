@@ -682,6 +682,12 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"][data-size="tablet"] .tiles.looks .tile{width:var(--tw)}
 [data-layout="sheet"][data-size="tablet"] #rail{justify-content:center;padding:0 .75rem}
 [data-layout="sheet"][data-size="tablet"] #rail button{flex:1 1 0;width:auto;max-width:7rem}
+/* Decision (1569), Dec 18: with six steps a phone 390 wide showed five whole and the sixth, Room, cut at the edge
+   (six steps of 4.4rem are 422.4 px; the row holds 382). On a phone the steps share the row's width, down to
+   3.6rem each (57.6 px at 390 wide, above the 44 px a finger needs). The rem follows a phone's width
+   (src/ui/layout.ts), so six stand whole at every phone width from 283 px up, 63.7 px each at 390. A row of seven
+   or more still slides and fades at the edge as before (decision (1186), R4). Not in the film. */
+#app:not(.film)[data-layout="sheet"][data-size="phone"] #rail button{flex:1 0 3.6rem;width:auto}
 [data-layout="sheet"][data-size="tablet"] .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:2rem;align-items:center;padding:0 1rem;margin-top:.6rem}
 [data-layout="sheet"][data-size="tablet"] .pair .grp{padding:0;margin:0}
 [data-layout="sheet"][data-size="tablet"] .row2{display:flex;align-items:center;gap:3rem;padding:0 1rem;margin-top:.6rem}
@@ -698,6 +704,18 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp{padding:1.4rem .5rem .45rem}
 [data-layout="sheet"][data-size="phone"] .tiles.looks .cp b{white-space:normal;line-height:1.15;font-size:.78rem}
 [data-layout="sheet"][data-size="tablet"] .no-sheet.tab-ok{display:flex !important}
+/* The phone's sheet holds the Size row too, under its fold (decision (1545), 2). The row is out of the flow, so the
+   sheet over it is fitted and laid out as it was, to the pixel, and neither the sheet's height nor the scene's frame
+   moves. It starts where the list ends (src/ui/mount.ts, fit) and is found by a push of the list; the fade at the
+   sheet's foot (#content.more) says that more lies below. Never in the film's panel. */
+#app:not(.film)[data-layout="sheet"][data-size="phone"] #content{position:relative}
+#app:not(.film)[data-layout="sheet"][data-size="phone"] .grp.no-sheet.tab-ok{display:flex !important;position:absolute;left:0;right:0;top:100%;margin:0;min-height:0;padding:.15rem 1rem .7rem;transition:none}
+/* Decision (1553), 1: where the row lies under the fold, the sign that more lies below is a small arrow in the
+   sheet's empty foot and no fade, so the Color row at rest reads whole (with the fade its dots went dark at their
+   foot). The arrow is the content's own background: it stays at the sheet's foot while the list is pushed, moves no
+   row, and goes with the class at the list's end. 12 by 6 px, 2.5 px over the foot; the foot under the last row is
+   11.2 px. Never in the film's panel. */
+#app:not(.film)[data-layout="sheet"][data-size="phone"] #content.more.fold{-webkit-mask-image:none;mask-image:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 6'%3E%3Cpath d='M1 1l5 4 5-4' fill='none' stroke='%23F4ECDD' stroke-opacity='.7' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:center bottom .15625rem;background-size:.75rem .375rem}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms !important;animation-duration:.01ms !important}}
 
