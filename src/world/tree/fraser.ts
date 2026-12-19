@@ -1429,6 +1429,15 @@ export function nearCardTop(detail: number): number {
 }
 
 /**
+ * The clothed stem's numbers at Medium: nearClothe's own, or with the trial word `nearstem` (decision (1782)) its
+ * paint with the shade and the lamp's share of fraser.nearStem. Read where nearClothed says the stem is clothed.
+ */
+export function nearStemPaint(): { paint: number; shade: number; lamp: number } {
+  const F = lookSettings.fraser;
+  return lookOn('nearstem') ? { paint: F.nearClothe.paint, shade: F.nearStem.shade, lamp: F.nearStem.lamp } : F.nearClothe;
+}
+
+/**
  * Whether the nearest shoots ride in a needle make with their stem clothed at a level's ask (lookSettings.ts, THE
  * NEAR SHOOT CLOTHED; the trial word nearclothe): on the fir alone (`fir`; never a room's greens), at an ask from
  * fraser.nearClothe.fromDetail and under fraser.needleFromDetail (Medium), and only with the word.
@@ -3110,7 +3119,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // The word lowlimb: under the near band the frame's own picture of a marked rest takes High's ask for this paint;
     // with the word lowmove a marked move does too.
     const lowRest = farCounts && own && liveFrame && farMarked && lowFrame(farFrame) && lowLimbed(detail, crown);
-    const paints = clothed ? F.nearClothe : highClothed(lowRest ? 1 : F.highClothe.lowerRest > 0 ? ask : detail, crown, farCounts && liveFrame) ? F.highClothe : null;
+    const paints = clothed ? nearStemPaint() : highClothed(lowRest ? 1 : F.highClothe.lowerRest > 0 ? ask : detail, crown, farCounts && liveFrame) ? F.highClothe : null;
     shared.uStemLamp.value = paints ? paints.lamp : 1;
     const under = clothed && lookOn('nearunder');
     const woodBy = paints ? `${paints.paint},${paints.shade}` : '';
