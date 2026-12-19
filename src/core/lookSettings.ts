@@ -1001,13 +1001,15 @@ export const lookSettings = {
      * stands at 81% of Steady on a desk at High and 85% on a phone at Low, at 0.4 at 87% and 89%, and the higher
      * the number the less a flash shows. With the word the sparkle's resting level is two numbers. `lamp`: the
      * lamp itself, its glass near and far, its socket and its glow (bound 0.1 to 0.2). `thrown`: the light it
-     * throws on the fir and on what hangs in it, the pool's near and far light (bound 0.35 to 0.7). A flash is 1
-     * in both. The far glass goes with `lamp`: at the first view a flash is seen as the glass's own dot going
+     * throws on the fir and on what hangs in it, the pool's near and far light (bound 0.35 to 0.7). The lamp's
+     * own flash is 1. `flash` (decision (1674), point 4; bound 1.5 to 3): the light a flashing lamp throws while
+     * it flashes. DRAWN at flash 1: with thrown 0.7 the fir stands at 92% of Steady and the flash on a desk falls
+     * to a quarter of today's dots, because the fir round a flashing lamp rises from 0.7 to 1 only. The far glass goes with `lamp`: at the first view a flash is seen as the glass's own dot going
      * bright, and a dot that rested at `thrown` would stand past white already (0.35 times 9). The room's light
      * (strandLightAt) stays on `sparkle.low`, as today. Without the word nothing is made or written
      * (src/world/lights/motion.ts, thrownOf). ?look=all,sparkletwo.
      */
-    sparkleTwo: { lamp: 0.15, thrown: 0.5 },
+    sparkleTwo: { lamp: 0.15, thrown: 0.7, flash: 2 },
     /**
      * The motions that read (the look word `showmotion`, kept under the word all: decisions (785), point 5, and
      * (792), point 2: a motion a visitor picks and cannot see is a fault). Without the word a twinkling bulb dims to 15% for an eighth of its time, a chase is a head 7% of the

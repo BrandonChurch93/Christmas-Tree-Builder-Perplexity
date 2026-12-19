@@ -71,6 +71,24 @@ describe('the word sparkletwo', () => {
     expect(T.lamp).toBeLessThanOrEqual(S.low);
     expect(T.thrown).toBeGreaterThan(S.low);
   });
+
+  it('holds its third number inside the bounds of decision (1674), point 4: lamp 0.15, thrown 0.7, a flash thrown 1.5 to 3', () => {
+    expect(T.lamp).toBe(0.15);
+    expect(T.thrown).toBe(0.7);
+    expect(T.flash).toBeGreaterThanOrEqual(1.5);
+    expect(T.flash).toBeLessThanOrEqual(3);
+  });
+
+  it('the sparkle\'s own level is as it was to the bit: a flash of 1 where no top is told', () => {
+    for (let i = 0; i < 400; i += 1) {
+      for (const t of [3.2, 3.2 + 0.03, 3.2 + 0.085, 7.77]) {
+        const k = sparkleLevel(i, t);
+        expect(sparkleLevel(i, t, S.low, 1)).toBe(k);
+        expect(k).toBeLessThanOrEqual(1);
+        expect(k).toBeGreaterThanOrEqual(S.low);
+      }
+    }
+  });
 });
 
 describe('without the word the page is as it is', () => {
@@ -109,7 +127,7 @@ describe('without the word the page is as it is', () => {
 });
 
 describe('with the word', () => {
-  it('on the sparkle the lamp rests at `lamp`, its thrown light at `thrown`, and the same lamps flash to full in both', () => {
+  it('on the sparkle the lamp rests at `lamp`, its thrown light at `thrown`, and the same lamps flash: the lamp to full, its thrown light to `flash`', () => {
     for (const bulb of ['micro', 'c9']) {
       const { strand, bulbs, own, held, pooled } = built(bulb);
       bulbs.setTime(3.2, 'steady', 1);
@@ -129,7 +147,7 @@ describe('with the word', () => {
         if (k === 1) {
           flashes += 1;
           expect(lampShare).toBeCloseTo(1, 5);
-          expect(lightShare).toBeCloseTo(1, 5);
+          expect(lightShare).toBeCloseTo(T.flash, 5);
         } else if (k === S.low) {
           rests += 1;
           expect(lampShare).toBeCloseTo(T.lamp, 5);
@@ -156,7 +174,7 @@ describe('with the word', () => {
         falling += 1;
         // The same share of the way down from full to the resting level.
         expect((1 - lamp) / (1 - T.lamp)).toBeCloseTo((1 - k) / (1 - S.low), 12);
-        expect((1 - sparkleLevel(i, t, T.thrown)) / (1 - T.thrown)).toBeCloseTo((1 - k) / (1 - S.low), 12);
+        expect((T.flash - sparkleLevel(i, t, T.thrown, T.flash)) / (T.flash - T.thrown)).toBeCloseTo((1 - k) / (1 - S.low), 12);
       }
     }
     expect(falling).toBeGreaterThan(20);
