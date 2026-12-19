@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import type { Config } from '../src/core/config';
 import { setLook } from '../src/core/lookSettings';
-import { defaultOrnament, familyOf, type Design, type Ornament } from '../src/app/design';
+import { defaultOrnament, familyOf, hangOrnament, type Design, type Ornament } from '../src/app/design';
 import { fitKind } from '../src/app/release';
 import { openingView } from '../src/app/view';
 import { createBlockout } from '../src/scenes/blockout';
@@ -19,7 +19,10 @@ import { outOfFree } from '../src/scenes/pointing';
 import type { OutAsk } from '../src/scenes/seenTap';
 import { firstView } from '../src/scenes/themes';
 import { aroundFor, treeOf } from '../src/scenes/trees';
-import { freeArea } from '../src/ui/layout';
+import { noPlaceWords } from '../src/ui/actions';
+import { copy } from '../src/ui/copy';
+import { freeArea, type FreeArea } from '../src/ui/layout';
+import { SHEET_MOST, sheetFree } from '../src/ui/sheet';
 import { setOrnamentLook } from '../src/world/ornaments/ornamentSettings';
 import type { GrownTree } from '../src/world/tree/grow';
 
@@ -145,6 +148,87 @@ describe('row 173: the keys\' marker and the keys\' hang keep to the part of the
     }
     figures.push(`no question: ${asks} asks answer alike`);
   }, 120_000);
+
+  /** The keys' hangs of a window and a view at five turns: from every free place the marker may stand on, with the question handed in and without. */
+  const keysHangs = (width: number, height: number, closer: number, box: FreeArea): { asks: number; same: number; notShown: number; underBox: number; inside: number; none: number } => {
+    const sight = { free: box, window: { width, height } };
+    const n = { asks: 0, same: 0, notShown: 0, underBox: 0, inside: 0, none: 0 };
+    for (const turn of [0, 72, 144, 216, 288]) {
+      scene.setView({ ...openingView(cat), closer, turn });
+      const out: OutAsk = (place, ball) => scene.outside!(place, ball);
+      for (let at = 0; at < tree.hangCount; at += 1) {
+        if (design.ornaments.some((o) => o.at === at) || !scene.place!(at) || scene.outside!(at)) continue;
+        n.asks += 1;
+        const was = landingOf(design, at, kind, -1, cat, config.seed);
+        const now = landingOf(design, at, kind, -1, cat, config.seed, out);
+        if (now !== null) {
+          const d = scene.placeDrawn!(now, would);
+          expect(d !== null && !outOfFree(sight, d.x, d.y), `${width} by ${height}, closer ${closer}, turn ${turn}, place ${at}: lands on ${now}`).toBe(true);
+          n.inside += 1;
+        } else n.none += 1;
+        if (was === now) { n.same += 1; continue; }
+        const d = was === null ? null : scene.placeDrawn!(was, would);
+        if (was !== null && d === null) n.notShown += 1; else if (was !== null) n.underBox += 1;
+      }
+    }
+    return n;
+  };
+  const told = (name: string, n: ReturnType<typeof keysHangs>): string =>
+    `${name}, five turns: ${n.asks} hangs by the keys from a free place inside the box; ${n.inside} land inside the box, ${n.none} hang nothing; ${n.same} answer as before the row; before, ${n.notShown} landed on a place the window does not show and ${n.underBox} on one shown outside the box`;
+
+  it('the count of (1693) 3a: the first view at 1440 by 900, and a phone of 390 by 844 with the sheet as high as it goes, at the first view and the nearest', () => {
+    scene.setWindow({ width: 1440, height: 900 });
+    const wide = keysHangs(1440, 900, 0, freeArea(1440, 900));
+    figures.push(told('1440 by 900, the first view (1.0x)', wide));
+    const win = { width: 390, height: 844 };
+    scene.setWindow(win);
+    const box = sheetFree(freeArea(win.width, win.height), win.height * (1 - SHEET_MOST), win.height);
+    scene.setFree!(box);
+    // The frame glides to its new place over a part of a second: the clock is moved past it.
+    scene.setTime(2);
+    try {
+      const first = keysHangs(win.width, win.height, 0, box), near = keysHangs(win.width, win.height, 1, box);
+      figures.push(told(`390 by 844, the sheet up (the box ends at ${(box.bottom * win.height).toFixed(0)} px), the first view (1.0x)`, first));
+      figures.push(told('390 by 844, the sheet up, the nearest view', near));
+      expect(wide.asks + first.asks + near.asks).toBeGreaterThanOrEqual(300);
+    } finally {
+      scene.setFree!(null);
+      scene.setTime(4);
+    }
+  }, 300_000);
+
+  it('(1693) 3b: where every other place the window shows is taken, the keys\' hang takes the marker\'s own place or hangs nothing, never a place not shown; and where it hangs nothing the visitor is told the line of the interface', () => {
+    scene.setWindow({ width: 1440, height: 900 });
+    scene.setView({ ...openingView(cat), closer: 1, turn: 0 });
+    const out: OutAsk = (place, ball) => scene.outside!(place, ball);
+    // The scene shows the design of the file: a place free there and taken below is never asked (it does not fit),
+    // so the scene's word of the free places is the word of the fuller design too.
+    const free: number[] = [];
+    for (let at = 0; at < tree.hangCount; at += 1) if (!design.ornaments.some((o) => o.at === at) && scene.place!(at)) free.push(at);
+    const small = { ...kind, size: cat.ornamentSizes[0]! };
+    let asks = 0, own = 0, none = 0, wasNotShown = 0, wasOwn = 0, wasNone = 0, said = 0;
+    for (const marker of free) {
+      if (scene.outside!(marker)) continue;
+      // Every place the window shows is taken, save the one the marker stands on.
+      let full = design;
+      for (const at of free) if (at !== marker) full = hangOrnament(full, { ...small, at }, cat);
+      expect(full.ornaments.length).toBe(design.ornaments.length + free.length - 1);
+      expect(full.ornaments.length).toBeLessThan(cat.ornamentMax);
+      asks += 1;
+      const was = landingOf(full, marker, kind, -1, cat, config.seed);
+      const now = landingOf(full, marker, kind, -1, cat, config.seed, out);
+      if (was === marker) wasOwn += 1; else if (was === null) wasNone += 1; else { expect(scene.place!(was), `marker ${marker}: the old rule's ${was}`).toBeNull(); wasNotShown += 1; }
+      expect(now === null || now === marker, `marker ${marker}: ${now}`).toBe(true);
+      if (now === marker) { own += 1; continue; }
+      none += 1;
+      // What the page then says (src/ui/mount.ts, onPoint: say(noPlaceWords(...)) where the hang answers no place).
+      const words = noPlaceWords(full, kind, -1, { cat, defaults: config.defaults, seed: config.seed });
+      expect(words).toBe(copy.added.noneHere);
+      said += 1;
+    }
+    figures.push(`every other shown place taken (1440 by 900, the nearest view, ${free.length} free places shown, ${asks} markers tried): with the question the hang takes the marker's own place ${own} times and hangs nothing ${none} times, never a place not shown; without it: own place ${wasOwn}, a place not shown ${wasNotShown}, nothing ${wasNone}; where nothing is hung the interface's line is "${copy.added.noneHere}" (${said} of ${none})`);
+    expect(asks).toBeGreaterThanOrEqual(20);
+  }, 300_000);
 
   it('the page is handed the scene\'s call by src/main.ts, and the scene tells the box in one place', () => {
     const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
