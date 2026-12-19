@@ -313,6 +313,67 @@ describe('row 170: a free place outside the part of the window left free is pass
     expect(heldRings).toBeGreaterThanOrEqual(30);
   });
 
+  it('the case of the walk of the live page ((1663)): 1440 by 900, the nearest view (4.0x), the panel open: no ring and no hang under the panel, at the mouse of that walk and over the window, at five turns', () => {
+    const win = { width: 1440, height: 900 };
+    const box = freeArea(win.width, win.height);
+    const edge = box.left * win.width;
+    // As the page asks: the scene itself, handed no box at a laptop, at the nearest view.
+    scene.setWindow(win);
+    scene.setFree!(null);
+    scene.setTime(clock += 2);
+    scene.setView({ ...openingView(cat), closer: 1, turn: 0 });
+    expect(hiddenPlaces(box, win)).toBeGreaterThan(0);
+    let rings = 0, unlike = 0, under = 0;
+    walk(win.width, win.height, 16, (_x, _y, ring, hang) => {
+      if (ring !== (hang >= 0 ? hang : null)) unlike += 1;
+      if (ring === null) return;
+      rings += 1;
+      const p = scene.placeDrawn!(ring, would);
+      if (!p || p.x < edge) under += 1;
+    });
+    expect(unlike).toBe(0);
+    expect(under).toBe(0);
+    expect(rings).toBeGreaterThan(0);
+    // By hand, the same lens with the box and with none (the rule before this row), the tree at five turns.
+    const told: string[] = [];
+    let wasUnder = 0, nowUnder = 0, nowUnlike = 0, far = 0, farAt = '';
+    for (const deg of [0, 50, 120, 200, 300]) {
+      const turn = (deg * Math.PI) / 180;
+      const plain: Sight = { ...handSight(win.width, win.height, 1, null, box), turn };
+      const boxed: Sight = { ...handSight(win.width, win.height, 1, box), turn };
+      const where = (s: Sight, at: number | null): string => {
+        const p = at === null ? null : placeDrawn(s, at, would);
+        return at === null ? 'none' : p ? `place ${at} at ${p.x.toFixed(0)},${p.y.toFixed(0)}` : `place ${at}, not in the window`;
+      };
+      // The mouse of the walk.
+      const was = ask(plain, 660, 160), is = ask(boxed, 660, 160);
+      told.push(`turn ${deg}: before ${where(plain, was.ring)}, now ${where(boxed, is.ring)}`);
+      expect(is.ring).toBe(is.hang >= 0 ? is.hang : null);
+      for (const [x, y] of pointersOf(plain, 24)) {
+        const a = ask(plain, x, y);
+        if (a.ring !== null) {
+          const p = placeDrawn(plain, a.ring, would);
+          if (!p || p.x < edge) {
+            wasUnder += 1;
+            const d = p ? Math.hypot(p.x - x, p.y - y) : 0;
+            if (d > far) { far = d; farAt = `the mouse at ${x},${y}, the ring at ${p!.x.toFixed(0)},${p!.y.toFixed(0)}, turn ${deg}`; }
+          }
+        }
+        const b = ask(boxed, x, y);
+        if (b.ring !== (b.hang >= 0 ? b.hang : null)) nowUnlike += 1;
+        if (b.ring !== null) {
+          const q = placeDrawn(boxed, b.ring, would);
+          if (!q || q.x < edge) nowUnder += 1;
+        }
+      }
+    }
+    figures.push(`1440 by 900, the nearest view, the edge at x ${edge.toFixed(2)}: the scene at turn 0, every 16 px: ${rings} rings, ${under} under the panel, ${unlike} where ring and click differ | by hand at five turns, every 24 px: before this row ${wasUnder} rings lay under the panel (the farthest from its mouse ${far.toFixed(0)} px: ${farAt}), now ${nowUnder}; ring and click differ at ${nowUnlike} | the mouse at 660,160: ${told.join('; ')}`);
+    // The case bites: before this row rings did lie under the panel at this size and zoom.
+    expect(wasUnder).toBeGreaterThan(0);
+    expect(nowUnder).toBe(0);
+    expect(nowUnlike).toBe(0);
+  }, 300_000);
+
   it('pin (b), by hand: the box is read at the moment of the ask, so the places under the raised sheet answer again when it is down', () => {
     const win = { width: 390, height: 844 };
     const rest = freeArea(win.width, win.height), up = sheetFree(rest, win.height * (1 - SHEET_MOST), win.height);
