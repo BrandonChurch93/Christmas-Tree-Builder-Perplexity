@@ -29,6 +29,11 @@ export interface KeptTap {
    * and from the top, and the radius it is drawn at. Null where `by` is null.
    */
   ball(place: number, family: string, size: string): { x: number; y: number; r: number } | null;
+  /**
+   * Row 170: true where the middle of that ball, as it would be drawn hung on a place, lies outside the part of the
+   * window the interface leaves free (under the panel, under the sheet). Such a place is passed over. Left out: none is.
+   */
+  out?(place: number, would: { family: string; size: string; design?: string | null; finish?: string }): boolean;
   /** Where the lens stands, in the tree's own frame (the tree unturned), in metres. */
   readonly lens: readonly [number, number, number];
 }
