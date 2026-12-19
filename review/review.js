@@ -125,9 +125,12 @@
     fetchFilm();
   }
 
-  // ---- The one way out: the button to the live app. Until its address is filled in it is not shown.
-  var live = $('live');
-  if (live && !/^https?:\/\//.test(live.getAttribute('href') || '')) { live.hidden = true; }
+  // ---- The one way out: the button to the live app, under the film and again in the foot.
+  // Until its address is filled in it is not shown.
+  ['live', 'live2'].forEach(function (id) {
+    var live = $(id);
+    if (live && !/^https?:\/\//.test(live.getAttribute('href') || '')) { live.hidden = true; }
+  });
 
   // ---- The rail: the part of the page under the eye is the lit one.
   var links = Array.prototype.slice.call(document.querySelectorAll('#rail a'));
@@ -141,10 +144,12 @@
     links.forEach(function (a, i) {
       if (i === now) { a.classList.add('on'); a.setAttribute('aria-current', 'true'); } else { a.classList.remove('on'); a.removeAttribute('aria-current'); }
     });
+    // In a row that goes on sideways, a lit link that is cut or out of sight brings the row to that end.
     var ul = links[now].parentNode.parentNode;
-    if (ul.scrollWidth > ul.clientWidth) {
-      var li = links[now].parentNode;
-      ul.scrollLeft = li.offsetLeft - (ul.clientWidth - li.offsetWidth) / 2;
+    if (ul.scrollWidth > ul.clientWidth + 1) {
+      var li = links[now].parentNode, a = li.offsetLeft, b = a + li.offsetWidth;
+      if (b > ul.scrollLeft + ul.clientWidth + 1) { ul.scrollLeft = ul.scrollWidth; }
+      else if (a < ul.scrollLeft - 1) { ul.scrollLeft = 0; }
     }
   };
   var due = false;
