@@ -104,7 +104,7 @@ describe('the nearer needles lifted at rest: the word restlift', () => {
   it('is a trial kept under the word all, the fifty-third: on under ?look=all, off by ?look=all,-restlift', () => {
     expect(LOOK_TRIALS).toContain('restlift');
     expect(LOOK_KEPT).not.toContain('restlift');
-    expect(LOOK_WITH_ALL).toHaveLength(56);
+    expect(LOOK_WITH_ALL).toHaveLength(58);
     expect(LOOK_WITH_ALL[52]).toBe('restlift');
     expect(lookOn('restlift')).toBe(false);
     lookFromAddress('?look=all');

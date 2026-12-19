@@ -271,7 +271,8 @@ export function barkFor(tree: GrownTree, light: NeedleLight, shade?: ShadeTextur
   });
   const fire = fireLamp(light, material.uniforms.uLightColour!.value as THREE.Vector3[]);
   // The trial word neartwig: the same rows and the same uniforms, each the bark's own but the two bark colours.
-  const twigMaterial = lookOn('neartwig') ? material.clone() : null;
+  // The trial word hightwig asks for the same painted bark, for the frames it paints at High.
+  const twigMaterial = lookOn('neartwig') || lookOn('hightwig') ? material.clone() : null;
   if (twigMaterial) twigMaterial.uniforms = { ...material.uniforms, uBark: { value: v3(B.colour) }, uBarkDark: { value: v3(B.dark) } };
   let twigStood = '';
   const nearTwig = twigMaterial

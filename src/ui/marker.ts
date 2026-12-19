@@ -106,6 +106,32 @@ export function wordFits(width: number, room: Pick<Box, 'left' | 'right'>, rem: 
   return room.right - room.left >= width + 2 * WORD_EDGE_REM * rem;
 }
 
+/**
+ * The left edge of the room the word by the ring is kept in (ruling (1643), 1). The room began at the left edge of
+ * the picture's free box alone, and on a phone held on its side that edge lies under the panel (228 px where the
+ * panel ends at 329, at 844 by 390): the line under a first ball hung on the outer left boughs stood 12 px under
+ * the panel, its round end and its first letter cut by the panel's edge. So the room begins at the panel's drawn
+ * right edge where that lies further right. `panelRight` is null where no panel stands at the left of the picture
+ * (a sheet, photo mode, the film): there the free box alone speaks, as before.
+ */
+export function wordRoomLeft(freeLeft: number, panelRight: number | null): number {
+  return panelRight === null || !Number.isFinite(panelRight) ? freeLeft : Math.max(freeLeft, panelRight);
+}
+
+/**
+ * The middle of a chosen ornament's name for a visitor (ruling (1651), 2). The name stood with its middle on the
+ * ornament's and nothing kept it in the picture: under a ball chosen near the panel, on a desk or on a phone held on
+ * its side, its round left end and its first letter lay under the panel. Its middle is the ornament's (`x`), moved
+ * sideways by as little as keeps the name whole in `room`, the room of the word by the ring, with the word's own edge
+ * on both sides. Where the room is too narrow to hold it whole the name stays under its ornament, as before. It is
+ * moved sideways only: its head is the marker's (markerPlace, tagY). The film's name is not passed through this.
+ */
+export function nameMid(x: number, width: number, room: Pick<Box, 'left' | 'right'>, rem: number): number {
+  if (!Number.isFinite(width) || width <= 0 || !wordFits(width, room, rem)) return x;
+  const half = width / 2 + WORD_EDGE_REM * rem;
+  return Math.min(Math.max(x, room.left + half), room.right - half);
+}
+
 export function wordPlace(
   x: number,
   y: number,

@@ -1425,6 +1425,37 @@ export function nearClothed(detail: number, fir: boolean): boolean {
 }
 
 /**
+ * Whether a stem is clothed at High's ask (lookSettings.ts, THE STEM CLOTHED AT HIGH ON A LIVE PAGE; the trial word
+ * highclothe): on the fir alone, at an ask of fraser.needleFromDetail or over, only with the word, and only in a
+ * frame the page's live loop marked (`live`, liveFrameOf): never a kept frame, never a frame no loop marked.
+ */
+export function highClothed(detail: number, fir: boolean, live: boolean): boolean {
+  return fir && live && lookOn('highclothe') && detail >= lookSettings.fraser.needleFromDetail;
+}
+
+/**
+ * Whether the limb tubes a shoot lies along are painted at High's ask (lookSettings.ts, THE TWIG PAINTED AT HIGH ON
+ * A LIVE PAGE; the trial word hightwig): where highClothed acts, with its own word, and only where the word
+ * highclothe is on too.
+ */
+export function highTwigged(detail: number, live: boolean): boolean {
+  return live && lookOn('hightwig') && lookOn('highclothe') && detail >= lookSettings.fraser.needleFromDetail;
+}
+
+/**
+ * Whether a frame is one the page's live loop marked, a move or a rest, and not a kept one. `kept` and `told` are
+ * the scene's two marks as they stand (scene.userData.frameKept and frameRest: set before the render, taken off by
+ * the fir as it reads them at the frame's first sample); `read` is what the fir read at that first sample, for a
+ * later sample and for a picture drawn after it. A kept frame is never live, whatever else is said.
+ */
+export function liveFrameOf(kept: unknown, told: unknown, read: { marked: boolean; frame: FarFrame }): boolean {
+  if (kept === true) return false;
+  const said = restMarkOf(told);
+  if (said !== null) return said !== 'kept';
+  return read.marked && read.frame !== 'kept';
+}
+
+/**
  * Whether the limb tubes a shoot lies along are painted at a level's ask (lookSettings.ts, THE CARD UNDER AND THE
  * TWIG PAINTED; the word neartwig): at the asks nearClothed acts at, with its own word, and only where the word
  * nearclothe is on too (decision (1536), point 5: -nearclothe alone turns the whole make off).
@@ -2179,6 +2210,12 @@ export interface FraserTwigs {
   setRoomLight(room: RoomLight): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
+  /**
+   * Whether a picture of this scene about to be drawn is of a frame the page's live loop marked and not a kept one
+   * (liveFrameOf), on the fir alone: by the scene's marks where they stand, else by what the fir read at the
+   * frame's first sample. For what is drawn beside the needles and must go with them (the limbs, build.ts).
+   */
+  live(scene: THREE.Scene): boolean;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
   setTopperFoot(height: number | null): void;
   /** The height the twigs' drawing holds for that: NO_TOPPER while the leader is whole. */
@@ -2829,7 +2866,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         fragmentShader: FRAG,
         uniforms: { ...shared, ...(dots ? { uBodyDots: { value: bodyDots }, uBodyIn: bodyIn } : {}), ...(pale ? { uPale: { value: pale } } : {}), ...(near && nearOn ? { uNearStudy: { value: near } } : {}), ...(eased ? { uNearEase: nearEase } : {}), tList: { value: tex }, uShine: { value: level === LEVEL_CARD ? F.card.shine[0] : F.shine[level === LEVEL_THIN ? 2 : level]! } },
         side: THREE.DoubleSide,
-        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('nearclothe') ? { STEM_LAMP: '' } : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(lookOn('twigbark') ? twigBarkDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
+        defines: { ...(dots ? { BODY_BY_DOTS: '' } : {}), ...(level === LEVEL_CARD ? { CARD: '' } : {}), ...(ownMake() ? { SHOOT_MAKE: '', TOP_LEAN: ((F.shootMake.topLean * Math.PI) / 180).toFixed(4) } : {}), ...(lookOn('shoot') ? { BUD_SHINE: F.shootMake.budShine.toFixed(3), YOUNG_STEM: '', YOUNG_POOL: F.shootMake.woodPool.toFixed(3) } : {}), ...(lookOn('needle') ? needleDefines() : {}), ...(lookOn('nearclothe') || lookOn('highclothe') ? { STEM_LAMP: '' } : {}), ...(lookOn('quietbud') ? quietBudDefines() : {}), ...(lookOn('nearblade') ? nearBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('roundblade') ? roundBladeDefines() : {}), ...(lookOn('nearblade') && lookOn('bladegreen') ? bladeGreenDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') ? paleLineDefines() : {}), ...(lookOn('nearblade') && lookOn('paleline') && lookOn('stipple') ? stippleDefines() : {}), ...(lookOn('nearblade') && lookOn('bladetip') ? bladeTipDefines() : {}), ...(lookOn('nearblade') && lookOn('bladebody') ? bladeBodyDefines() : {}), ...(lookOn('nearblade') && lookOn('bladeslim') ? bladeSlimDefines() : {}), ...(lookOn('twigbark') ? twigBarkDefines() : {}), ...(crown && lookOn('nearfill') ? nearFillDefines() : {}), ...(crown && lookOn('farpaint') ? farPaintDefines() : {}), ...(needleLightOn() && level !== LEVEL_CARD ? needleLightDefines() : {}), ...(lookOn('needle') && level === LEVEL_CARD ? cardMakeDefines() : {}), ...(lookOn('onestem') ? { ONE_STEM: mainBow().toFixed(4) } : {}), ...(added[0] < added[1] ? { ADDED_SHOOTS: '' } : {}), ...(slim ? { LONG_SLIM: `vec3(${F.slim.from.toFixed(4)}, ${F.slim.to.toFixed(4)}, ${F.slim.share.toFixed(4)})` } : {}), ...(lookOn('poolgreen') ? { POOL_GREEN: lookSettings.lights.pool.needle.band.toFixed(3) } : {}), ...(lookOn('warm') ? warmDefines() : {}), ...(grained ? grainDefines() : {}), ...(combed && !greens && lookOn('glint') ? glintDefines() : {}), ...(combed && !greens && lookOn('facet') ? facetDefines() : {}), ...(level === LEVEL_CARD ? tightDefines() : {}), ...(level === LEVEL_CARD ? tipsDefines() : {}), ...(level === LEVEL_THIN ? nearlampDefines(nearOn) : {}), ...(rests ? nearlampDefines(nearOn) : {}), ...(near && nearOn ? { NEARLAMP_STUDY: '' } : {}), ...(eased ? { NEAR_EASE: '' } : {}), ...(lookOn('bandpaint') && level !== LEVEL_CARD ? { BAND_BETWEEN: F.bandPaint.between.toFixed(3) } : {}), ...(level === LEVEL_CARD ? farBandDefines() : {}), ...(level === LEVEL_CARD ? combDefines(combed, greens ? lookSettings.fraser.greenComb.cut : undefined) : {}), ...(level === LEVEL_CARD ? fineCutDefines(lone) : {}), ...(crown && level !== LEVEL_CARD ? fineWoodDefines() : {}), ...(lookOn('needle') && lookOn('blade') && level !== LEVEL_CARD ? { BLADE_END: '', BLADE_BAND_FROM: F.bladeMake.bandEnd[0].toFixed(3), BLADE_BAND_TO: F.bladeMake.bandEnd[1].toFixed(3) } : {}), ...(level === LEVEL_CARD && lookOn('farlight') ? { FAR_EVEN: '' } : {}), ...(level === LEVEL_CARD && fraserCards.value > 0 ? { CARD_ONLY: String(fraserCards.value) } : {}) },
         // A card's edge is given as coverage where the picture keeps several samples a pixel.
         alphaToCoverage: level === LEVEL_CARD,
       });
@@ -2943,6 +2980,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
   let farFrame: FarFrame = 'rest';
   let farMany = false;
   let farMarked = false;
+  // Whether the frame being drawn is one the page's live loop marked and not a kept one (liveFrameOf), said anew
+  // before each picture is sorted: the trial word highclothe paints in such a frame alone.
+  let liveFrame = false;
   // The mark `finest`: a rest whose own picture is sorted by High's ask (1) whatever the level asks.
   let farFinest = false;
   // The eased stop (the look word needlesease): the clock's reading at the rest's first frame (null: no rest
@@ -3016,16 +3056,20 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // THE NEAR SHOOT CLOTHED (the trial word nearclothe): the stem's wood colours go toward the needle's green
     // where the word acts, and are the make's own again where it does not. Given only where that changes.
     const clothed = nearClothed(ask, crown);
-    shared.uStemLamp.value = clothed ? F.nearClothe.lamp : 1;
+    // THE STEM CLOTHED AT HIGH ON A LIVE PAGE (the trial word highclothe): the same paint by its own numbers, in a
+    // frame the page's loop marked. A kept frame and a frame no loop marked have none of it. By the level's own
+    // ask: a lower level's rest in High's make is left bare as it stands, unless fraser.highClothe.lowerRest.
+    const paints = clothed ? F.nearClothe : highClothed(F.highClothe.lowerRest > 0 ? ask : detail, crown, farCounts && liveFrame) ? F.highClothe : null;
+    shared.uStemLamp.value = paints ? paints.lamp : 1;
     const under = clothed && lookOn('nearunder');
-    const woodBy = clothed ? `${F.nearClothe.paint},${F.nearClothe.shade}` : '';
+    const woodBy = paints ? `${paints.paint},${paints.shade}` : '';
     if (woodBy !== woodStood) {
       const wood = [shared.uStem.value, shared.uStemDark.value, shared.uYoungWood.value];
       if (woodKept) wood.forEach((c, i) => c.copy(woodKept![i]!));
-      woodKept = clothed ? wood.map((c) => c.clone()) : null;
-      if (clothed) {
-        const green = v3(F.colour.top).multiplyScalar(F.nearClothe.shade);
-        for (const c of wood) c.lerp(green, F.nearClothe.paint);
+      woodKept = paints ? wood.map((c) => c.clone()) : null;
+      if (paints) {
+        const green = v3(F.colour.top).multiplyScalar(paints.shade);
+        for (const c of wood) c.lerp(green, paints.paint);
       }
       woodStood = woodBy;
     }
@@ -3295,6 +3339,7 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
         }
       }
     }
+    liveFrame = liveFrameOf(scene.userData.frameKept, scene.userData.frameRest, { marked: farMarked, frame: farFrame });
     sort(renderer as THREE.WebGLRenderer, camera);
     // The eased stop with the pair: the near lamp's paint by the frame's share, in the frame's own picture at rest.
     nearEase.value = eases && camera.userData.frameOwn === true && farFrame === 'rest' ? easeShare : 1;
@@ -3379,6 +3424,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     setLevel(level) {
       shared.uLevel.value = level;
       fire.setLevel(level);
+    },
+    live(scene) {
+      return farCounts && liveFrameOf(scene.userData.frameKept, scene.userData.frameRest, { marked: farMarked, frame: farFrame });
     },
     setRoomLight(to) {
       fire.setRoomLight(to);
