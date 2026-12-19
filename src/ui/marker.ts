@@ -143,12 +143,21 @@ export function wordPlace(
   room: Box,
   controls: readonly Box[] = [],
 ): { x: number; top: number } {
-  const edge = WORD_EDGE_REM * rem;
   const gap = TAG_GAP_REM * rem;
+  const over = place.under ? y - r - gap - word.height : place.barY - bar.height - gap - word.height;
+  return wordStand(x, rem, place.tagY, over, word, room, controls);
+}
+
+/**
+ * The rule of wordPlace for a word whose two heads are given: `under` its head under the ornament and `over` its head
+ * over it. It is wordPlace's own body, taken out word for word so that the line may be stood over the name by the same
+ * rule (lineOverName); wordPlace gives it the name's place and the place over the bar, as it always did.
+ */
+function wordStand(x: number, rem: number, under: number, over: number, word: { width: number; height: number }, room: Box, controls: readonly Box[]): { x: number; top: number } {
+  const edge = WORD_EDGE_REM * rem;
   const half = word.width / 2 + edge;
   const fits = wordFits(word.width, room, rem);
   const inRoom = (mid: number): number => (fits ? Math.min(Math.max(mid, room.left + half), room.right - half) : (room.left + room.right) / 2);
-  const over = place.under ? y - r - gap - word.height : place.barY - bar.height - gap - word.height;
   // An ornament turned or zoomed out of the window takes its ring with it, not the word: that stays in the room.
   const inside = (t: number): number => Math.max(room.top + edge, Math.min(t, room.bottom - edge - word.height));
   const meets = (c: Box, mid: number, top: number): boolean => c.bottom > top && c.top < top + word.height && c.right > mid - half && c.left < mid + half;
@@ -164,7 +173,7 @@ export function wordPlace(
     }
     return mid;
   };
-  const top = inside(place.tagY + word.height + edge <= room.bottom ? place.tagY : over);
+  const top = inside(under + word.height + edge <= room.bottom ? under : over);
   const mid = beside(top);
   if (controls.some((c) => meets(c, mid, top))) {
     // Two controls in its row and too little between them (a low ornament in a low window, between the counts and
@@ -174,6 +183,55 @@ export function wordPlace(
     if (!controls.some((c) => meets(c, mid2, top2))) return { x: mid2, top: top2 };
   }
   return { x: mid, top };
+}
+
+/** A chosen ornament's name as it stands for a visitor: its middle, its head, its height, and whether it stands over the ornament. */
+export interface NameStand {
+  x: number;
+  top: number;
+  height: number;
+  over: boolean;
+}
+
+/**
+ * Where a chosen ornament's name stands for a visitor (ruling (1656), 4): by the tested rule of the word by the ring
+ * (wordPlace), for the name's own size. nameMid kept it whole across only: at 844 by 390 the name of a ball chosen
+ * low at the right (drawn at 641.56, 348.52) reached 3.50 px under the window's foot and lay 71.52 px across the zoom
+ * buttons. So it is whole across AND down in `room`: under its ornament, or under a bar turned under it, where that
+ * place holds it; beside a corner control that stands in its row; and over the bar's place, or over the ring where
+ * the bar is turned under, where the room's foot or two controls in its row leave it no room. Its middle is the
+ * ornament's wherever that holds it whole. Where the room is too narrow to hold it whole across, or it has no size
+ * (a sheet draws no name), it stays under its ornament as before. The film's name is not passed through this.
+ */
+export function namePlace(
+  x: number,
+  y: number,
+  r: number,
+  rem: number,
+  place: MarkerPlace,
+  bar: { height: number },
+  name: { width: number; height: number },
+  room: Box,
+  controls: readonly Box[] = [],
+): NameStand {
+  const sized = Number.isFinite(name.width) && name.width > 0 && Number.isFinite(name.height) && name.height > 0;
+  if (!sized || !wordFits(name.width, room, rem)) return { x, top: place.tagY, height: sized ? name.height : 0, over: false };
+  const at = wordPlace(x, y, r, rem, place, bar, name, room, controls);
+  return { x: at.x, top: at.top, height: name.height, over: at.top + name.height <= y };
+}
+
+/**
+ * The line that teaches the press where the name and the line both stand over the ornament (ruling (1656), 3). The
+ * name always stands nearest its ball; the line had the same place over the bar (wordPlace) and would lie on the
+ * name. So there the line stands over the name, never on it, with the gap it keeps under the name where both stand
+ * under the ball (CLEAR_REM), by the word's own rule across (whole in the room, beside a control in its row). `line`
+ * is where wordPlace stood the line and `y` the ornament's middle. null where the line keeps that place: the name is
+ * under the ornament, or the line is.
+ */
+export function lineOverName(x: number, y: number, rem: number, line: { x: number; top: number }, word: { width: number; height: number }, name: NameStand, room: Box, controls: readonly Box[] = []): { x: number; top: number } | null {
+  if (!name.over || name.height <= 0 || line.top + word.height > y) return null;
+  const top = name.top - CLEAR_REM * rem - word.height;
+  return wordStand(x, rem, top, top, word, room, controls);
 }
 
 /** How far over the foot of its room the armed word stands on a sheet, in rem: the hint's own distance over the sheet. */

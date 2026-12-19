@@ -163,6 +163,13 @@ export interface AppScene extends FrameSource {
    * which tell a real ball from a stand-in. Wherever nothing is drawn real it is `place`'s answer.
    */
   placeDrawn?(at: number, would?: WouldHang): { x: number; y: number; r: number } | null;
+  /**
+   * Row 173: true where the free hang point `at` lies outside the part of the window the interface leaves free
+   * (outsideFree, src/scenes/pointing.ts): with no ball named, the point's own place, as the pick asks; with the ball
+   * that `would` hang, that ball's drawn middle, as the tap asks. False on a taken point, and where no box is told.
+   * The keys' marker leaves such a place out, and the keys' hang passes it over (placeOrnament's `out`).
+   */
+  outside?(at: number, would?: WouldHang): boolean;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
   /**

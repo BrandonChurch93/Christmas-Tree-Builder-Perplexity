@@ -246,6 +246,20 @@ export function placeDrawn(sight: Sight, at: number, would?: WouldHang): Placed 
 }
 
 /**
+ * Row 173: true where the FREE hang point `at` lies outside the part of the window the interface leaves free, by the
+ * questions of row 170 and no other telling of the box. With no ball named it is the pick's question: the place of
+ * the point itself (placeOf). With the ball that `would` hang it is the tap's (tapOf, `out`): the middle of that
+ * ball as it would be drawn there (placeDrawn). A free point the window does not show is outside as well. A taken
+ * point is never outside: the ball that hangs there stays. With no box told (a frame of the film, photo mode)
+ * nothing is outside.
+ */
+export function outsideFree(sight: Sight, at: number, would?: WouldHang): boolean {
+  if (!sight.free || sight.ornaments.some((o) => o.at === at)) return false;
+  const p = would ? placeDrawn(sight, at, would) : placeOf(sight, at);
+  return p === null || outOfFree(sight, p.x, p.y);
+}
+
+/**
  * Row 169 ((1604), 3; (1606), 2): the drawn middles a pointer needs, measured before it picks. Of the hung
  * ornaments drawn real whose middle is not kept yet, those the pointer may lie on or within reach of: the drawn
  * middle stands straight above the number's by LIFT_M at most, so the way is taken to that line, less the
@@ -355,10 +369,8 @@ export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
       return s ? { x: s.x, y: s.y, r: s.r } : null;
     },
     out(place: number, would: WouldHang): boolean {
-      if (!bare.free) return false;
       // Not in the window at all (above its top edge, say) is outside the part left free as well.
-      const p = placeDrawn(bare, place, would);
-      return p === null || outOfFree(bare, p.x, p.y);
+      return outsideFree(bare, place, would);
     },
     lens: [lx * co - lz * si, ly, lz * co + lx * si],
   };
