@@ -81,6 +81,11 @@ describe('the balls\' picture of the room at the low level', () => {
     expect(['high', 'medium', 'low'].map((q) => sharedFacesFor(true, q))).toEqual([256, 256, 256]);
   });
 
+  it('names high and medium, and not low, as the levels at which the live app takes a ball\'s own picture', () => {
+    // Why this is held (row 176): if Low ever takes a ball's own picture, the look builder's condition for the fir at Low is needed in that picture too.
+    expect(P.ownAt).toEqual(['high', 'medium']);
+  });
+
   it('takes the picture once at the build, a face a frame at 128 pixels, and no face in a steady frame after', () => {
     const { real, run } = stage();
     const { r, calls } = renderer();
