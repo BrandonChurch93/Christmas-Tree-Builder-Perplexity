@@ -419,7 +419,7 @@ describe('the rules, one by one', () => {
 
 describe('the page asks these rules where it hangs, where a press lands, and for the mouse\'s ring', () => {
   it('every tap that hangs, hangs the brush, and the mouse\'s ring is asked with the brush (an armed Copy as before)', () => {
-    expect(mount).toContain('const o = applyHang(d, at, armed ? armed.like : brush, ctx);');
+    expect(mount).toContain('let o = applyHang(d, at, armed ? armed.like : brush, ctx);');
     expect(mount).toContain("const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;");
   });
 

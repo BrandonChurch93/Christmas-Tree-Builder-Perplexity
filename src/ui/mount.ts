@@ -13,7 +13,7 @@ import type { View } from '../app/view';
 import type { Config } from '../core/config';
 import { pow } from '../core/exact';
 import { landingOf } from '../scenes/landing';
-import { FREE_RADIUS } from '../scenes/pointing';
+import { FREE_RADIUS, outOfFree } from '../scenes/pointing';
 import type { Kind } from '../scenes/placing';
 import {
   applyHang,
@@ -39,7 +39,7 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, noBranchWords, rememberGesture, staysArmed, teachNext } from './first';
+import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangNear, hangWhole, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, noBranchWords, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, moreBelow, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
@@ -514,6 +514,8 @@ export function mountUi(host: UiHost): Ui {
   // whenever its box changes; a top that fell by less than a line of words leaves the tree where it is.
   let handed = 'null';
   let handedTop: number | null = null;
+  /** The box handed to the scene last; null: the layout's own, which the scene works out itself. */
+  let handedFree: FreeArea | null = null;
   function handFree(): void {
     if (!host.setFree || host.film) return;
     let free: FreeArea | null = null;
@@ -529,6 +531,7 @@ export function mountUi(host: UiHost): Ui {
     const mark = JSON.stringify(free);
     if (mark === handed) return;
     handed = mark;
+    handedFree = free;
     host.setFree(free);
   }
   function handFreeSoon(): void {
@@ -1133,6 +1136,7 @@ export function mountUi(host: UiHost): Ui {
     // A pointer on the tree ends the stepping by keys: the marker goes.
     keyAt = null;
     keyCarry = null;
+    pointedAt = { x, y };
     return onPoint(at) !== 'idle';
   }
 
@@ -1147,8 +1151,32 @@ export function mountUi(host: UiHost): Ui {
     host.changeView({ selected: at });
   }
 
+  /**
+   * Row 175, ruling (1771), 5: whether a hang of `kind` on `place` may be committed for a visitor who pointed at
+   * `pointed` (src/ui/first.ts, hangNear). The page asks the scene where that ball would be drawn, and whether it
+   * lies whole in the free part: the box is the one the scene holds (what was handed, else the layout's own), and
+   * the question of the box is the scene's (src/scenes/pointing.ts, outOfFree). The band is the least touch size.
+   */
+  function mayHang(place: number, kind: Pick<Kind, 'design' | 'size' | 'finish'>, pointed: { x: number; y: number } | null): boolean {
+    if (host.film || !host.placeDrawn) return true;
+    const would = wouldDraw(kind, ctx);
+    const ball = host.placeDrawn(place, would);
+    const w = win();
+    const sight = { free: handedFree ?? freeArea(w.width, w.height), window: w };
+    return hangNear({ film: false, pointed, ball, band: config.screens.minTouchPx, outside: host.outside?.(place, would) ?? false, whole: ball !== null && hangWhole(ball, (x, y) => outOfFree(sight, x, y)) });
+  }
+
+  /**
+   * The place in the window the visitor pointed at, for the hang that follows at once: the click or the tap, or
+   * with the keys the ball as it would hang on the marker's own place. Set just before onPoint, which takes it.
+   */
+  let pointedAt: { x: number; y: number } | null = null;
+
   /** What a click on a hang point does, and Enter with the keys' marker on it. Says what came of it. */
   function onPoint(at: number): 'selected' | 'moved' | 'hung' | 'none' | 'idle' {
+    // A hang is held to the pointed place (mayHang); taken here, so it serves this press alone.
+    const pointed = pointedAt;
+    pointedAt = null;
     const view = host.view();
     const d = store.get();
     let did: 'selected' | 'moved' | 'hung' | 'none' | 'idle' = 'idle';
@@ -1182,7 +1210,10 @@ export function mountUi(host: UiHost): Ui {
       // Decision (1528), 3.a: every tap that hangs, hangs the brush. The brush is the visitor's own: what was last
       // pressed on the panel, part by part, and nothing else moves it (not a hang, not a press on a hung ball).
       const kind = armed ? armed.like : brush;
-      const o = applyHang(d, at, armed ? armed.like : brush, ctx);
+      let o = applyHang(d, at, armed ? armed.like : brush, ctx);
+      // Row 175, ruling (1771), 5: a hang far from the pointed place, or not whole in the free part, is refused
+      // before the commit: nothing hangs, the tool stays as with no room, and the page says its line.
+      if (o.at >= 0 && !mayHang(o.at, kind, pointed)) o = { ...o, at: -1 };
       if (!armed || !staysArmed('copy', o.at, d.ornaments.length >= cat.ornamentMax)) armed = null;
       if (o.at >= 0 && commit(o)) {
         selectHung(o.at);
@@ -1308,6 +1339,9 @@ export function mountUi(host: UiHost): Ui {
         // Row 169 (ruling (1590), point 5): asked for the place the ball is DRAWN at, where the host has that answer.
         p = landRing(free, drawnPlace(host, landAt, wouldDraw(will, ctx)), p);
       } else p = free && landAt !== null ? drawnPlace(host, landAt) : free;
+      // Row 175, ruling (1771), 5: the ring takes the hang's own answer. Where a click would be refused no ring
+      // stands. A place that holds a ball is a press on that ball, not a hang; a carried ball is a move.
+      if (p && kind && landAt !== null && !d.ornaments.some((o) => o.at === landAt) && !mayHang(landAt, kind, landPointer)) p = null;
     } else landSeen = '';
     if (!p) {
       if (land) land.ring.hidden = land.line.hidden = true;
@@ -1478,6 +1512,8 @@ export function mountUi(host: UiHost): Ui {
     }
     if (!here) return true;
     const before = store.get();
+    // Row 175: by the keys the pointed place is the ball as it would hang on the marker's own place.
+    pointedAt = host.placeDrawn?.(here.at, wouldDraw(armed && armed.kind !== 'move' ? armed.like : brush, ctx)) ?? host.place?.(here.at) ?? null;
     const did = onPoint(here.at);
     const after = store.get();
     const hung = after.ornaments.find((o) => o.at === host.view().selected);
