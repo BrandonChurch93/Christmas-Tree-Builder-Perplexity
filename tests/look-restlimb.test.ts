@@ -41,7 +41,7 @@ const renderer = {
 } as unknown as THREE.WebGLRenderer;
 
 /** A fir with the words of the word all, the word restlimb as said (null: as the word all has it) and less the words named, in a scene, at a level's ask. */
-const firWith = (word: boolean | null, detail: number, less: readonly ('highclothe' | 'hightwig')[] = []) => {
+const firWith = (word: boolean | null, detail: number, less: readonly ('highclothe' | 'hightwig' | 'lowlimb')[] = []) => {
   setLook('fraser', true);
   for (const w of LOOK_WITH_ALL) setLook(w, true);
   for (const w of less) setLook(w, false);
@@ -93,7 +93,7 @@ const firWith = (word: boolean | null, detail: number, less: readonly ('highclot
 
 /** Frames of every kind in a row, each with one later sample: what the limbs are drawn as in each picture. */
 const ROW: readonly Marks[] = [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { rest: 'move' }, { kept: true }, { kept: true, rest: 'finest' }, {}, { rest: 'finest' }, { kept: true, rest: 'rest' }, { rest: 'rest' }];
-const row = (word: boolean | null, detail: number, needlesFirst: boolean, less: readonly ('highclothe' | 'hightwig')[] = []): Drawn[] => {
+const row = (word: boolean | null, detail: number, needlesFirst: boolean, less: readonly ('highclothe' | 'hightwig' | 'lowlimb')[] = []): Drawn[] => {
   const fir = firWith(word, detail, less);
   const out: Drawn[] = [];
   for (const marks of ROW) out.push(fir.picture(marks, needlesFirst), fir.picture(null, needlesFirst), fir.picture(null, needlesFirst));
@@ -131,9 +131,11 @@ describe('the limbs at a lower level\'s finest rest stand behind the word restli
     }
   });
 
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('with the word off draws every picture as today: Low the one mesh and Medium the two, in every frame', () => {
     for (const needlesFirst of [true, false]) {
-      expect(row(false, LOW, needlesFirst)).toEqual(ROW.flatMap(() => ['whole', 'whole', 'whole']));
+      expect(row(false, LOW, needlesFirst, ['lowlimb'])).toEqual(ROW.flatMap(() => ['whole', 'whole', 'whole']));
       expect(row(false, MEDIUM, needlesFirst)).toEqual(ROW.flatMap(() => ['two', 'two', 'two']));
     }
   });
@@ -145,10 +147,12 @@ describe('the limbs at a lower level\'s finest rest stand behind the word restli
     expect(build).toContain('const acts = nearTwigged(ask) || (scene !== null && highTwigged(ask, real.live(scene)));');
   });
 
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('with the word draws Low\'s finest rest as the two meshes, in every sample of it, and no other frame of Low', () => {
     const want = ROW.flatMap((m) => (m.rest === 'finest' && m.kept !== true ? ['two', 'two', 'two'] : ['whole', 'whole', 'whole']));
     expect(want.filter((d) => d === 'two')).toHaveLength(6);
-    for (const needlesFirst of [true, false]) expect(row(true, LOW, needlesFirst)).toEqual(want);
+    for (const needlesFirst of [true, false]) expect(row(true, LOW, needlesFirst, ['lowlimb'])).toEqual(want);
   });
 
   it('with the word leaves Medium and High as without it, picture for picture', () => {
@@ -164,11 +168,13 @@ describe('the limbs at a lower level\'s finest rest stand behind the word restli
     fir.built.dispose();
   });
 
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('with the word does nothing where lowerRest is 0, nor without highclothe, nor without hightwig', () => {
     const whole = ROW.flatMap(() => ['whole', 'whole', 'whole']);
-    expect(row(true, LOW, true, ['highclothe'])).toEqual(whole);
-    expect(row(true, LOW, true, ['hightwig'])).toEqual(whole);
+    expect(row(true, LOW, true, ['highclothe', 'lowlimb'])).toEqual(whole);
+    expect(row(true, LOW, true, ['hightwig', 'lowlimb'])).toEqual(whole);
     H.lowerRest = 0;
-    expect(row(true, LOW, true)).toEqual(whole);
+    expect(row(true, LOW, true, ['lowlimb'])).toEqual(whole);
   });
 });

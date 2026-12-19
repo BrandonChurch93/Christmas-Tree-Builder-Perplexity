@@ -196,12 +196,15 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
     }
   });
 
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('leaves Medium as neartwig has it and Low to the one mesh, with the word and without', () => {
     for (const twig of [false, true]) {
       const medium = firWith(twig, twig, MEDIUM);
       for (const marks of [{ rest: 'move' }, { kept: true }, {}, { rest: 'rest' }]) expect(medium.picture(marks)).toBe('two');
       medium.built.dispose();
       const low = firWith(twig, twig, LOW);
+      setLook('lowlimb', false);
       for (const marks of [{ rest: 'move' }, { kept: true }, {}, { rest: 'rest' }]) expect(low.picture(marks)).toBe('whole');
       low.built.dispose();
     }

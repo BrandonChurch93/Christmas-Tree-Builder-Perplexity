@@ -22,10 +22,11 @@ afterEach(() => {
 type Marks = { kept?: boolean; rest?: string };
 
 /** A fir with the words of the word all, and highclothe or not, drawn by a renderer that draws nothing. */
-const firWith = (word: boolean, detail: number) => {
+const firWith = (word: boolean, detail: number, less: readonly 'lowlimb'[] = []) => {
   setLook('fraser', true);
   for (const w of LOOK_WITH_ALL) setLook(w, true);
   setLook('highclothe', word);
+  for (const w of less) setLook(w, false);
   const built = buildFraserTwigs(growTree('fraser', 7.5, config.seed), F.modelSeed);
   built.setDetail(detail);
   built.mesh.updateMatrixWorld(true);
@@ -150,14 +151,16 @@ describe('the stem clothed at High on a live page (decision (1590), point 1)', (
 
   // RESTATED for the on state (decision (1632), point 4): lowerRest stood at 0 and stands at 1. What was held at 0 is
   // held at 0 still, set by hand; what 1 leaves as it is is held beside it.
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('with lowerRest 0 leaves every frame of Medium and of Low as it is, the rest in High\'s make too (decision (1597), point 4e)', () => {
     const held = F.highClothe.lowerRest;
     try {
       (F.highClothe as { lowerRest: number }).lowerRest = 0;
       for (const detail of [MEDIUM, LOW]) {
         for (const marks of [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { kept: true }, {}]) {
-          const without = firWith(false, detail).frame(marks);
-          const withWord = firWith(true, detail).frame(marks);
+          const without = firWith(false, detail, ['lowlimb']).frame(marks);
+          const withWord = firWith(true, detail, ['lowlimb']).frame(marks);
           expect(withWord).toEqual(without);
         }
       }
@@ -166,12 +169,14 @@ describe('the stem clothed at High on a live page (decision (1590), point 1)', (
     }
   });
 
+  // RESTATED for the word lowlimb (decision (1744), point 6), no line looser: held with all less lowlimb. What that
+  // word adds at Low's marked rest is held in look-lowlimb.test.ts.
   it('stands at lowerRest 1 (decision (1632), point 4), which leaves every frame of Medium and of Low but the rest in High\'s make as it is', () => {
     expect(F.highClothe.lowerRest).toBe(1);
     for (const detail of [MEDIUM, LOW]) {
       for (const marks of [{ rest: 'move' }, { rest: 'rest' }, { kept: true }, {}]) {
-        const without = firWith(false, detail).frame(marks);
-        const withWord = firWith(true, detail).frame(marks);
+        const without = firWith(false, detail, ['lowlimb']).frame(marks);
+        const withWord = firWith(true, detail, ['lowlimb']).frame(marks);
         expect(withWord).toEqual(without);
       }
     }
