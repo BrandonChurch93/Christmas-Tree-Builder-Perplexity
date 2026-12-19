@@ -113,7 +113,25 @@ export const LAND_PROBES: readonly number[] = [0, 40, 90, 150, 220];
  * remove, an undo, another tile, another step, Move or Copy armed or let go). `probes` are the window places of the
  * hang points above, or null for one the lens does not see; `changes` counts the changes of the design and of the
  * chosen ball.
+ *
+ * Ruling (1588), point 4. Near the tree all the probes can lie outside the window, and the tree still turns by
+ * itself under a resting mouse (the drift, src/app/easing.ts): the key stood still, the ring rode off on its old
+ * point, and the click, which picks anew under the mouse, could take another. So the key also carries:
+ * - `on`, the window place of the point the ring stands on, or null where no ring stands. A ring is always in the
+ *   window, so a turn that moves the tree moves this.
+ * - `view`, the view's own turn, tilt and closer, number for number, for the rest: no ring stands (no free place
+ *   under the mouse) and no probe is in the window, and a place may still come under the mouse as the tree turns.
+ *   So while the view moves the scene is asked each frame, as it is while the mouse moves; a still view asks nothing.
  */
-export function landKey(probes: readonly ({ x: number; y: number } | null)[], changes: number, step: string, armed: string): string {
-  return `${probes.map((p) => (p ? `${p.x.toFixed(1)},${p.y.toFixed(1)}` : '-')).join(';')}|${changes}|${step}|${armed}`;
+export function landKey(
+  probes: readonly ({ x: number; y: number } | null)[],
+  changes: number,
+  step: string,
+  armed: string,
+  on: { x: number; y: number } | null = null,
+  view: { turn: number; tilt: number; closer: number } | null = null,
+): string {
+  const place = (p: { x: number; y: number } | null): string => (p ? `${p.x.toFixed(1)},${p.y.toFixed(1)}` : '-');
+  const stands = view ? `${view.turn},${view.tilt},${view.closer}` : '-';
+  return `${probes.map(place).join(';')}|${changes}|${step}|${armed}|${place(on)}|${stands}`;
 }

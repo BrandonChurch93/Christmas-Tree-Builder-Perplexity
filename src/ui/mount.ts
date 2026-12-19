@@ -1169,7 +1169,8 @@ export function mountUi(host: UiHost): Ui {
   /**
    * The ring at the place the click would hang or move a ball to, drawn anew or hidden. Called once a frame at most:
    * from the mouse's own frame when it has moved, and from the view's frame, where the scene is asked again only
-   * after a turn, a zoom or a change of the design, the tile, the step or the armed tool.
+   * after a turn, a zoom or a change of the design, the tile, the step or the armed tool. A turn is also the tree's
+   * own drift under a resting mouse: the ring follows it at every view, as the click will (ruling (1588), point 4).
    */
   function drawLand(moved = false): void {
     if (!landPointer) return;
@@ -1179,11 +1180,18 @@ export function mountUi(host: UiHost): Ui {
       const d = store.get();
       const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;
       if (!landOf || landOf.design !== d || landOf.kind !== kind) landOf = { design: d, kind, n: (landOf?.n ?? 0) + 1 };
-      const key = landKey(LAND_PROBES.map((at) => host.place?.(at) ?? null), landOf.n, v.step, armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '');
+      // The key carries the point the ring stands on and the view's own numbers too (land.ts, landKey; ruling
+      // (1588), point 4): near the tree no probe may be in the window while the tree turns by itself.
+      const probes = LAND_PROBES.map((at) => host.place?.(at) ?? null);
+      const tool = armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '';
+      const changes = landOf.n;
+      const keyNow = (): string => landKey(probes, changes, v.step, tool, landAt === null ? null : host.place?.(landAt) ?? null, v);
+      const key = keyNow();
       if (moved || key !== landSeen) {
-        landSeen = key;
         const at = host.pick(landPointer.x, landPointer.y);
         landAt = at === null ? null : landingOf(d, at, kind, armed?.kind === 'move' ? armed.from : -1, cat, config.seed);
+        // Kept with the point the ring stands on now, so the next frame does not ask a second time for nothing.
+        landSeen = keyNow();
       }
       const free = landAt === null ? null : host.place(landAt);
       // The ring lies on the ball that will hang, not on the twig: down by the ball's own drop and as wide as it
