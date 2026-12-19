@@ -27,6 +27,7 @@ import { baseEdge, baseProfile, type StandInPart } from '../world/trim/standin';
 import { packGifts } from './gifts';
 import { FLOOR_RADIUS, HERO_EYE, HERO_ASPECT, HERO_FOCAL_MM, HERO_TREE_SHARE, HERO_TRUNK_AT, TOPPER_ROOM, frameBetween, frameFree, framePhoto, frameTree, glideShare, heroRaise, heroShare, repairFree, type FramedCamera, type PhotoRect, type PhotoWhole } from './framing';
 import type { FreeArea } from '../ui/layout';
+import { firOver, firShapes, type FirShape } from './firOutline';
 import { lookTopOf, photoWholeOf, screenBoxOf, wholeRings, type Ring, type ScreenBox } from './whole';
 import type { AppScene, SceneLoad, StillCamera, WindowSize } from './scene';
 import { hangRise, strandBulbs, strandOf, treeOf } from './trees';
@@ -390,6 +391,14 @@ export interface BlockoutScene extends AppScene {
    * film it is counted in the film camera's picture. It may reach past the window; null without a window.
    */
   treeBox(): ScreenBox | null;
+  /**
+   * The outline of the fir: whether a point of the window, in CSS pixels, lies over the fir as it stands and is turned now: its
+   * crown with the leader and its trunk above the stand, a gap between two boughs with them; not the topper, the
+   * stand, the skirt or the gifts (./firOutline). Asked at a press; sums only. Null without a window.
+   */
+  firAt(at: { x: number; y: number }): boolean | null;
+  /** The outlines firAt answers by, with the turn, the camera and the window they are worked out for. */
+  firOutline(): { shapes: FirShape[]; turn: number; camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>; window: WindowSize } | null;
   /**
    * Where a height on the trunk line is drawn for a stance: the y in the window, in CSS pixels from the window's top,
    * of the point `height` metres above the floor on the trunk line, as the scene's own camera would draw it at that
@@ -1310,6 +1319,12 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       free: (api.film && filmFrame) || photoFor ? null : frameFree(frameFor.width, frameFor.height, freeFor),
     };
   };
+  // The outline of the fir: the camera of the tree's box, and the turn a place of the tree is seen by (sightNow).
+  const firSeen = (): { turn: number; camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>; window: WindowSize } | null => {
+    if (!frameFor) return null;
+    const camera = api.fixedCamera ? { ...api.fixedCamera, shift: [0, 0] as [number, number] } : api.film && filmFrame ? filmFrame.camera : ownCamera();
+    return { turn: viewTurn(view) + (moment.turn * Math.PI) / 180, camera, window: frameFor };
+  };
   const api: BlockoutScene = {
     scene,
     camera,
@@ -1417,6 +1432,14 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       if (!frameFor) return null;
       const seen = api.fixedCamera ? { ...api.fixedCamera, shift: [0, 0] as [number, number] } : api.film && filmFrame ? filmFrame.camera : ownCamera();
       return screenBoxOf(ringsNow(), seen, frameFor);
+    },
+    firOutline() {
+      const seen = firSeen();
+      return seen ? { shapes: firShapes(tree, seen.turn, seen.camera, seen.window), ...seen } : null;
+    },
+    firAt(at: { x: number; y: number }) {
+      const seen = firSeen();
+      return seen ? firOver(tree, seen.turn, seen.camera, seen.window, at) : null;
     },
     get moment() {
       return moment;

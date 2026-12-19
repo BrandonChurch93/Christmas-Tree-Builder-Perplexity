@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "74134b34eefa760deaf6db28d9358754de38bf6c7143c6c23a262a7a5d17e534",
+   "standInHash": "909a66d80cefb6dc4548a790997be2143a3c0a44816f10bea4920903ab2c439a",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "9f5cb7bbf43c94291a1b9ec4fbea287ce3294871439811935341f2c4db163f9b",
+   "standInHash": "fcd4d3c9315d14540d706390e6a8b316aea79a3517b492a49263257b985231e9",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "9f5cb7bbf43c94291a1b9ec4fbea287ce3294871439811935341f2c4db163f9b",
+   "standInHash": "fcd4d3c9315d14540d706390e6a8b316aea79a3517b492a49263257b985231e9",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "9f5cb7bbf43c94291a1b9ec4fbea287ce3294871439811935341f2c4db163f9b",
+   "standInHash": "fcd4d3c9315d14540d706390e6a8b316aea79a3517b492a49263257b985231e9",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "9f5cb7bbf43c94291a1b9ec4fbea287ce3294871439811935341f2c4db163f9b",
+   "standInHash": "fcd4d3c9315d14540d706390e6a8b316aea79a3517b492a49263257b985231e9",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {

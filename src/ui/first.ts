@@ -161,6 +161,12 @@ export interface NoBranchAsk {
   held: boolean;
   /** The scene's own box of the tree in the window, in CSS pixels; null where the scene gives none. */
   box: { left: number; top: number; right: number; bottom: number } | null;
+  /**
+   * The scene's own answer whether the press lies over the fir (its outline; ruling (1711), 4): asked only once the
+   * step and the hand are right, never in the film. Null, or left out (a host that has no such answer): the box
+   * stands in, as before. Nothing of the outline is told here: the scene alone knows where the fir is.
+   */
+  fir?: () => boolean | null;
   x: number;
   y: number;
   /** The pointer of the press: mouse, touch or pen. */
@@ -170,14 +176,17 @@ export interface NoBranchAsk {
 /**
  * The line for a press on the fir that met no branch, or null: the page says nothing (row 174). Near the tree a
  * click between two twigs hung nothing and the page was silent, so the press looked lost. In the Ornaments step
- * alone, only where nothing was armed or chosen (that press lets go, as before, without a word), and only inside
- * the scene's box of the tree: a press beside the tree stays silent, it is how a visitor lets go. A mouse is told
+ * alone, only where nothing was armed or chosen (that press lets go, as before, without a word), and only over
+ * the fir: a press beside the tree stays silent, it is how a visitor lets go. Over the fir is the scene's answer
+ * (`fir`, its outline): the box round the whole tree reached past the fir at its upper corners, and a press on the
+ * wall there was told of a branch. Where the scene gives no answer the box stands in, as before. A mouse is told
  * of the white ring, which shows where a click will hang; a finger or a pen has no ring before the tap and is told
  * to tap beside. Never in the film. It decides no place: the scene alone says where a ball goes.
  */
 export function noBranchWords(q: NoBranchAsk, words: { noBranch: string; noBranchTouch: string }): string | null {
-  if (q.film || q.step !== 'Ornaments' || q.held || !q.box) return null;
-  if (!(q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom)) return null;
+  if (q.film || q.step !== 'Ornaments' || q.held) return null;
+  const over = q.fir?.() ?? (q.box !== null && q.x >= q.box.left && q.x <= q.box.right && q.y >= q.box.top && q.y <= q.box.bottom);
+  if (!over) return null;
   return q.pointer === 'mouse' ? words.noBranch : words.noBranchTouch;
 }
 

@@ -108,6 +108,12 @@ export interface UiHost {
    */
   treeBox?(): { left: number; top: number; right: number; bottom: number } | null;
   /**
+   * Whether a point of the window, in CSS pixels, lies over the fir as it is drawn now: the scene's own outline
+   * (ruling (1711), 4). Null when the scene cannot say, and a host may have none: the box above then stands in. The
+   * page asks it at one place, for a press that met no branch (onTree); it keeps no outline of its own.
+   */
+  firAt?(at: { x: number; y: number }): boolean | null;
+  /**
    * The part of the window the interface leaves to the tree, as shares of the window from its top left, handed to the
    * scene when the sheet is lowered (its bottom is then the handle's top). Null: the layout's own area again.
    */
@@ -320,6 +326,7 @@ export function mountUi(host: UiHost): Ui {
     dropFrame: (id) => cancelAnimationFrame(id),
     later: (run, ms) => window.setTimeout(run, ms),
     dropLater: (id) => window.clearTimeout(id),
+    drawn: () => !!host.film || Number(getComputedStyle(toast).opacity) >= 0.99,
   };
   let askFrom: HTMLElement | null = null;
 
@@ -948,7 +955,8 @@ export function mountUi(host: UiHost): Ui {
     // down, by the word's own rule for the name's size (./marker.ts, namePlace): clear of the panel, beside a corner
     // control in its row, over the bar's place where the window's foot leaves it no room. The film's name stays under
     // its ornament, where it always was: no film frame changes.
-    const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes());
+    // Ruling (1711), 3 (5): with the bar away a name that goes over its ball stands where the bar would, by the bar's gap.
+    const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes(), marker.hasAttribute('data-bare'));
     if (nameAt !== null) {
       tag.style.left = `${nameAt.x}px`;
       tag.style.top = `${nameAt.top}px`;
@@ -1113,7 +1121,8 @@ export function mountUi(host: UiHost): Ui {
       drawBars();
       // Row 174 (ruling (1680), point 4 (c)): on the fir, with nothing to let go, the press that met no branch is
       // answered at the toast's place. The tap stays a half of a double tap, as before: it did nothing.
-      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, x, y, pointer: lastPointer }, copy.added);
+      // Ruling (1711), 4: over the fir is the scene's answer (its outline); the box stands in where it gives none.
+      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: () => host.firAt?.({ x, y }) ?? null, x, y, pointer: lastPointer }, copy.added);
       if (none !== null) say(none);
       return did;
     }
