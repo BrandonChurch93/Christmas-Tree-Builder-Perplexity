@@ -77,6 +77,11 @@ interface Ask {
   scale?: boolean;
   /** The frames the line takes to run up; left out, the page's 45 at 60 frames a second. */
   change?: number;
+  /**
+   * True: no line. The old strand goes and the new one comes in one and the same frame, as the page changes the
+   * count of lamps alone (src/scenes/transitions.ts: a change of kind plain shows at once): one strand is held.
+   */
+  plain?: boolean;
 }
 const BEFORE = 20;
 const CHANGE = 45;
@@ -124,6 +129,15 @@ const walk = (word: boolean, ask: Ask): Walk => {
   strands.push(old);
   for (let i = 0; i < BEFORE; i += 1) draw();
   const press = frames.length;
+  if (ask.plain) {
+    strands.splice(strands.indexOf(old), 1);
+    old.dispose();
+    old = build(ask.to, counts[1]);
+    strands.push(old);
+    for (let i = 0; i < CHANGE + AFTER; i += 1) draw();
+    old.dispose();
+    return { frames, press, end: press, places: first.bulbs };
+  }
   const next = build(ask.to, counts[1]);
   strands.push(next);
   const change = ask.change ?? CHANGE;
@@ -290,7 +304,7 @@ describe('farLight cut in three is farLight, to the bit (decision (1725), point 
 });
 
 describe('with the word off nothing is sliced (decision (1725), point 4)', () => {
-  it('Sparkle from one colour to another, a strand of several colours coming and another count: the far light is made whole at the press and as the change ends, and no lamp is added in a slice', () => {
+  it('Sparkle from one colour to another, a strand of several colours coming and two strands of other counts passing over a line (not the page\'s change of the count, which shows at once): the far light is made whole at the press and as the change ends, and no lamp is added in a slice', () => {
     for (const ask of [{ from: WARM, to: COOL, motion: 'sparkle' }, { from: WARM, to: MULTI }, { from: WARM, to: WARM, counts: [800, 600] }] as const) {
       const w = walk(false, { ...ask, heightFt: 6 });
       const last = w.frames[w.frames.length - 1]!;
@@ -362,7 +376,7 @@ describe('with the word, on the live page (decision (1725), points 5 and 7)', ()
       expect(largestStep(w).step).toBeLessThanOrEqual(2 * largestStep(today).step);
     });
 
-    it(`${level}, another count of lamps: sliced from nothing after the rest, no frame adds more than ${number}, the old picture keeps its own share of the strands meanwhile, and what stands in the end is today's to the bit`, () => {
+    it(`${level}, two strands of other counts passing over a line of 45 frames (not the page's change of the count, which shows at once; a theme's line takes 10 frames): sliced from nothing after the rest, no frame adds more than ${number}, the old picture keeps its own share of the strands meanwhile, and what stands in the end is today's to the bit`, () => {
       const today = walk(false, { from: WARM, to: WARM, counts: [800, 600], low });
       const w = walk(true, { from: WARM, to: WARM, counts: [800, 600], low });
       const last = w.frames[w.frames.length - 1]!;
@@ -381,6 +395,53 @@ describe('with the word, on the live page (decision (1725), points 5 and 7)', ()
       expect(last.told).toEqual(today.frames[today.frames.length - 1]!.told);
       expect(largestStep(w).step).toBeLessThanOrEqual(2 * largestStep(today).step);
     });
+  }
+
+  // The page's own change of the count (decision (1729), point 2): kind plain, no line. The strand of the old
+  // count goes and the strand of the new one comes in one frame; one strand is held, so no share of passing strands
+  // is in play; the far light that stands is kept through the rest (lookSettings.lights.farRest) at its own level.
+  for (const low of [false, true]) {
+    const number = low ? SLICE.low : SLICE.high;
+    const level = low ? 'Low' : 'High';
+    const REST = Math.ceil(lookSettings.lights.farRest.ms / 16.7);
+    for (const counts of [[800, 600], [600, 800]] as const) {
+      it(`${level}, the page's own change of the count, ${counts[0]} to ${counts[1]} in one frame: the far light stands at its own level to the landing, with the word off as today (made whole as the rest ends), with the word on sliced after the rest with no frame over ${number} lamps, the same picture in the end and no larger step`, () => {
+        const today = walk(false, { from: WARM, to: WARM, counts, low, plain: true });
+        const back = walk(false, { from: WARM, to: WARM, counts: [counts[1], counts[0]], low, plain: true });
+        const w = walk(true, { from: WARM, to: WARM, counts, low, plain: true });
+        // The word off: the old picture at its own scale through the rest, then the new strand's, made whole in
+        // one frame: the picture a strand of that count gets when it is the first on the tree, to the bit.
+        const before = today.frames[today.press - 1]!;
+        for (let f = today.press; f < today.press + REST; f += 1) {
+          expect(today.frames[f]!.picture).toBe(before.picture);
+          expect(today.frames[f]!.scale).toBe(before.scale);
+        }
+        expect(lands(today)).toEqual([today.press + REST]);
+        const last = today.frames[today.frames.length - 1]!;
+        expect([last.made, last.scaled, last.sliced, last.added]).toEqual([2, 0, 0, 0]);
+        expect(today.frames.some((f) => f.slicing)).toBe(false);
+        const fresh = back.frames[back.press - 1]!;
+        expect(same(last.picture, fresh.picture)).toBe(true);
+        expect(last.told).toEqual(fresh.told);
+        // The word on: the old picture at its own scale until the new one lands, in a frame of its own after
+        // the rest and the slices; what stands then is today's to the bit.
+        const landing = w.press + REST + Math.ceil(counts[1] / number) + 1;
+        const stood = w.frames[w.press - 1]!;
+        expect(same(stood.picture, before.picture)).toBe(true);
+        expect(stood.scale).toBe(before.scale);
+        for (let f = w.press; f < landing; f += 1) {
+          expect(w.frames[f]!.picture).toBe(stood.picture);
+          expect(w.frames[f]!.scale).toBe(stood.scale);
+        }
+        expect(lands(w)).toEqual([landing]);
+        for (let f = w.press; f < w.frames.length; f += 1) expect(addedIn(w, f)).toBeLessThanOrEqual(number);
+        const end = w.frames[w.frames.length - 1]!;
+        expect([end.made, end.scaled, end.sliced, end.added, end.slicing]).toEqual([1, 0, 1, counts[1], false]);
+        expect(same(end.picture, last.picture)).toBe(true);
+        expect(end.told).toEqual(last.told);
+        expect(largestStep(w).step).toBeLessThanOrEqual(largestStep(today).step);
+      });
+    }
   }
 
   it('a change shorter than the slices (22 frames, a page at 30 frames a second, at Low): the old picture stands until the new strand\'s own lands alone, and that one step is today\'s two steps in one, twice today\'s largest and no more', () => {
