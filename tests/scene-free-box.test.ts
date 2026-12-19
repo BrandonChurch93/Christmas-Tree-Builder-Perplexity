@@ -547,6 +547,6 @@ describe('row 170: a free place outside the part of the window left free is pass
 
   it('the scene hands the box the frame is made for, and none in a frame of the film or in photo mode', () => {
     const rows = readFileSync(new URL('../src/scenes/blockout.ts', import.meta.url), 'utf8').split('\n').filter((r) => r.trim().startsWith('free: '));
-    expect(rows.map((r) => r.trim())).toEqual(['free: (api.film && filmFrame) || photoFor ? null : freeFor ?? freeArea(frameFor.width, frameFor.height),']);
+    expect(rows.map((r) => r.trim())).toEqual(['free: (api.film && filmFrame) || photoFor ? null : frameFree(frameFor.width, frameFor.height, freeFor),']);
   });
 });
