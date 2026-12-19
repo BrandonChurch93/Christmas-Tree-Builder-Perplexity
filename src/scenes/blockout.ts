@@ -39,7 +39,7 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type Sight, type WouldHang } from './pointing';
+import { keepDrawn, pickAt, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
 import { keepTap } from './seenTap';
@@ -1111,6 +1111,9 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       );
       hung = list;
       hungOn = treeKey;
+      // Row 169 ((1598), 2): on the page the drawn middles of what hangs are found here, where the tree is dressed, so
+      // that a change pays for what changed and no pointer pays for the tree. A frame of the film asks for none.
+      if (!filmFrame) keepDrawn(tree, list.map(pointed));
       waitForBalls(ornaments.part?.firstDrawn ?? null);
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
@@ -1294,12 +1297,13 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
   // Row 72: the seats of the hang points of the tree that stands, and the tree they were worked out for.
   let seatsOn: GrownTree | null = null;
   let seatsNow: readonly HangSeat[] = [];
+  // Row 169: the design and the finish go with each, for the drawn place alone (placeDrawn); the number reads neither.
+  const pointed = (o: Ornament): PointedOrnament => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish });
   const sightNow = (): Sight | null => {
     if (!frameFor) return null;
     return {
       tree,
-      // Row 169: the design and the finish go with each, for the drawn place alone (placeDrawn); the number reads neither.
-      ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish })),
+      ornaments: moment.ornaments.map(pointed),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
       camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),

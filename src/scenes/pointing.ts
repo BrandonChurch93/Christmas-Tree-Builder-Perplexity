@@ -81,8 +81,59 @@ interface Seen extends Placed {
 // Row 169: the middles real ornaments are drawn at, kept for the tree that stands. A middle is found by a walk over
 // all the tree's drawn stems (placeBall), so it is worked out once for a place, a design and a size, which are all
 // it hangs on: the twig over the place, the glass's half height and its cap.
+// Two keeps for a tree ((1598), 2): `hung`, the middles of the ornaments that hang, found when the tree is dressed
+// (keepDrawn), so that a change pays for what changed and no pointer pays for the tree; and `asked`, the middles a
+// question found by itself (a ball that would hang), which are let go together when they are too many.
 const MIDDLES_KEPT = 8192;
-const middlesOf = new WeakMap<GrownTree, Map<string, [number, number, number]>>();
+type Middle = [number, number, number];
+interface Middles {
+  hung: Map<string, Middle>;
+  asked: Map<string, Middle>;
+}
+const middlesOf = new WeakMap<GrownTree, Middles>();
+let measured = 0;
+
+function middles(tree: GrownTree): Middles {
+  let kept = middlesOf.get(tree);
+  if (!kept) middlesOf.set(tree, (kept = { hung: new Map(), asked: new Map() }));
+  return kept;
+}
+
+const middleKey = (o: PointedOrnament): string => `${o.at}|${o.design ?? ''}|${o.size}`;
+
+/** How many drawn middles have been measured (a walk over a tree's drawn stems each) since the page began. For the tests that count the work. */
+export function middlesMeasured(): number {
+  return measured;
+}
+
+/**
+ * Row 169, the lead's (1598), 2: the drawn middles of the ornaments that hang on a tree are found here, when the
+ * tree is dressed, and kept. One kept from before, hung or asked, is not measured again: after one hang one ball
+ * is measured, not all. One that hangs no more is let go to the asked ones. Answers how many were measured anew.
+ * Nothing is measured where nothing is drawn real.
+ */
+export function keepDrawn(tree: GrownTree, ornaments: readonly PointedOrnament[]): number {
+  const kept = middles(tree);
+  const hung = new Map<string, Middle>();
+  const before = measured;
+  for (const o of ornaments) {
+    if (!drawnReal(o)) continue;
+    const key = middleKey(o);
+    let c = kept.hung.get(key) ?? kept.asked.get(key);
+    if (!c) {
+      c = drawnCentre(tree, o);
+      measured += 1;
+    }
+    hung.set(key, c);
+  }
+  for (const [key, c] of kept.hung) {
+    if (hung.has(key) || kept.asked.has(key)) continue;
+    if (kept.asked.size >= MIDDLES_KEPT) kept.asked.clear();
+    kept.asked.set(key, c);
+  }
+  kept.hung = hung;
+  return measured - before;
+}
 
 /** True for an ornament that is drawn real now: the ornaments' switch is on and its kind is built. */
 function drawnReal(o: PointedOrnament): boolean {
@@ -92,14 +143,14 @@ function drawnReal(o: PointedOrnament): boolean {
 /** Where an ornament's middle is drawn (drawnCentre): a real one's own place, a stand-in's the number's. */
 function drawnMiddle(tree: GrownTree, o: PointedOrnament): [number, number, number] {
   if (!drawnReal(o)) return ornamentCentre(tree, o);
-  let kept = middlesOf.get(tree);
-  if (!kept) middlesOf.set(tree, (kept = new Map()));
-  const key = `${o.at}|${o.design ?? ''}|${o.size}`;
-  let c = kept.get(key);
+  const kept = middles(tree);
+  const key = middleKey(o);
+  let c = kept.hung.get(key) ?? kept.asked.get(key);
   if (!c) {
-    if (kept.size >= MIDDLES_KEPT) kept.clear();
+    if (kept.asked.size >= MIDDLES_KEPT) kept.asked.clear();
     c = drawnCentre(tree, o);
-    kept.set(key, c);
+    measured += 1;
+    kept.asked.set(key, c);
   }
   return c;
 }
