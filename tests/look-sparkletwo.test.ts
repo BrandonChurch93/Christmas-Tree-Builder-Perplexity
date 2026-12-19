@@ -1,8 +1,8 @@
 // The sparkle by its own numbers (decisions (1661), point 3, (1674), point 4, and (1700)): the word `sparkletwo`, a
 // word of the word all since (1700). The lamp itself rests at one level and the light it throws on the fir at
 // another; the lamp flashes to 1 and its thrown light to `flash`, bent over close to the lamp (`knee`, `bend`).
-// Without the word, and on a kept frame, the page is as it was: the levels to the bit, the pool on the lamps' own
-// colours, nothing made, no knee.
+// Without the word the page is as it was: the levels to the bit, the pool on the lamps' own colours, nothing made,
+// no knee. A kept frame (a still, the app's photo) draws the sparkle as the live frame does (decision (1719), point 1).
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -249,28 +249,36 @@ describe('with the word', () => {
   });
 });
 
-// ADDED for the on state (decision (1700), point 5): a kept frame keeps the sparkle as it stood, and the knee.
+// ADDED for the on state (decision (1700), point 5), the kept frame turned round by decision (1719), point 1: a
+// kept frame draws the sparkle as the live frame does; and the knee.
 describe('a kept frame and the knee', () => {
-  it('a kept frame (the pool whole: a film frame, a still) draws the sparkle as without the word, to the bit, and the frame after it the new numbers again', () => {
+  it('a kept frame (the pool whole: a film frame, a still, the app\'s own photo) draws the sparkle by the word\'s numbers as the live frame does, to the bit; without the word both draw it as it stood', () => {
     for (const bulb of ['micro', 'c9']) {
       const { bulbs, own, held, pooled, pool } = built(bulb);
       for (const t of [3.2, 10, 10.04]) {
         setLook('sparkletwo', false);
-        bulbs.setTime(t, 'sparkle', 1);
-        const before = own();
-        const beforeHeld = held();
-        setLook('sparkletwo', true);
-        bulbs.setWhole?.(true);
-        bulbs.setTime(t, 'sparkle', 1);
-        expect(Array.from(own())).toEqual(Array.from(before));
-        expect(Array.from(held())).toEqual(Array.from(beforeHeld));
-        expect(Array.from(held())).toEqual(Array.from(pooled(own())));
-        expect(pool.uniforms.uBulbKnee.value.x).toBe(0);
         bulbs.setWhole?.(false);
         bulbs.setTime(t, 'sparkle', 1);
-        expect(Array.from(own())).not.toEqual(Array.from(before));
-        expect(Array.from(held())).not.toEqual(Array.from(pooled(own())));
+        const before = Array.from(own());
+        const beforeHeld = Array.from(held());
+        bulbs.setWhole?.(true);
+        bulbs.setTime(t, 'sparkle', 1);
+        expect(Array.from(own())).toEqual(before);
+        expect(Array.from(held())).toEqual(beforeHeld);
+        expect(pool.uniforms.uBulbKnee.value.x).toBe(0);
+        setLook('sparkletwo', true);
+        bulbs.setTime(t, 'sparkle', 1);
+        const kept = Array.from(own());
+        const keptHeld = Array.from(held());
+        expect(kept).not.toEqual(before);
+        expect(keptHeld).not.toEqual(Array.from(pooled(own())));
         expect(pool.uniforms.uBulbKnee.value.x).toBeGreaterThan(0);
+        const knee = pool.uniforms.uBulbKnee.value.x;
+        bulbs.setWhole?.(false);
+        bulbs.setTime(t, 'sparkle', 1);
+        expect(Array.from(own())).toEqual(kept);
+        expect(Array.from(held())).toEqual(keptHeld);
+        expect(pool.uniforms.uBulbKnee.value.x).toBe(knee);
       }
       expect(typeof bulbs.setWhole).toBe('function');
       bulbs.dispose();

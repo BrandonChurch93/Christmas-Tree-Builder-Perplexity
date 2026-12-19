@@ -27,12 +27,15 @@ export function sparkleLevel(i: number, t: number, low: number = lookSettings.li
 }
 
 /**
- * True where the sparkle goes by its own numbers (lookSettings.lights.sparkleTwo): the motion is the sparkle, the
- * word `sparkletwo` is on, and the frame is no kept one (`kept`: a film frame or a still, the pool's `whole`). A
- * kept frame draws the sparkle as it stood, by sparkle.low alone, to the bit.
+ * True where the sparkle goes by its own numbers (lookSettings.lights.sparkleTwo): the motion is the sparkle and
+ * the word `sparkletwo` is on. A kept frame (`kept`: a film frame or a still, the pool's `whole`) draws the sparkle
+ * as the live page does (decision (1719), point 1): the app's own photo of a visitor's tree is such a frame, and
+ * it is to show the fir the visitor was looking at. `kept` is handed in as before and not read: no film shot
+ * draws the sparkle (src/film/looks.ts), so no film frame moves by it.
  */
 export function sparkleApart(motion: string, kept = false): boolean {
-  return motion === 'sparkle' && !kept && lookOn('sparkletwo');
+  void kept;
+  return motion === 'sparkle' && lookOn('sparkletwo');
 }
 
 /**
