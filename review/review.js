@@ -9,7 +9,7 @@
   var player = $('player'), video = $('film'), go = $('go'), play = $('play'), pos = $('pos'), clock = $('clock'),
     load = $('load'), sound = $('sound');
   var ready = false, wanted = false, dragging = false, plain = false;
-  var mb = function (n) { return (n / 1048576).toFixed(n < 10485760 ? 1 : 0); };
+  var mb = function (n) { return (n / 1e6).toFixed(n < 1e7 ? 1 : 0); };
   var mmss = function (s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
   var say = function (t) { load.textContent = t; };
   var paint = function () {
