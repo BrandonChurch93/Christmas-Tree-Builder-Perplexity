@@ -1434,6 +1434,15 @@ export function highClothed(detail: number, fir: boolean, live: boolean): boolea
 }
 
 /**
+ * Whether the limb tubes a shoot lies along are painted at High's ask (lookSettings.ts, THE TWIG PAINTED AT HIGH ON
+ * A LIVE PAGE; the trial word hightwig): where highClothed acts, with its own word, and only where the word
+ * highclothe is on too.
+ */
+export function highTwigged(detail: number, live: boolean): boolean {
+  return live && lookOn('hightwig') && lookOn('highclothe') && detail >= lookSettings.fraser.needleFromDetail;
+}
+
+/**
  * Whether a frame is one the page's live loop marked, a move or a rest, and not a kept one. `kept` and `told` are
  * the scene's two marks as they stand (scene.userData.frameKept and frameRest: set before the render, taken off by
  * the fir as it reads them at the frame's first sample); `read` is what the fir read at that first sample, for a
@@ -2201,6 +2210,12 @@ export interface FraserTwigs {
   setRoomLight(room: RoomLight): void;
   /** The quality level's ask, from 0 to 1 (src/scenes/levels.ts): less detail keeps fewer close twigs. */
   setDetail(detail: number): void;
+  /**
+   * Whether a picture of this scene about to be drawn is of a frame the page's live loop marked and not a kept one
+   * (liveFrameOf), on the fir alone: by the scene's marks where they stand, else by what the fir read at the
+   * frame's first sample. For what is drawn beside the needles and must go with them (the limbs, build.ts).
+   */
+  live(scene: THREE.Scene): boolean;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
   setTopperFoot(height: number | null): void;
   /** The height the twigs' drawing holds for that: NO_TOPPER while the leader is whole. */
@@ -3408,6 +3423,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     setLevel(level) {
       shared.uLevel.value = level;
       fire.setLevel(level);
+    },
+    live(scene) {
+      return farCounts && liveFrameOf(scene.userData.frameKept, scene.userData.frameRest, { marked: farMarked, frame: farFrame });
     },
     setRoomLight(to) {
       fire.setRoomLight(to);
