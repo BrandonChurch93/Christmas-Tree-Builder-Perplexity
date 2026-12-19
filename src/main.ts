@@ -331,6 +331,8 @@ function start(): void {
       stats: () => ({ fps, level, triangles: scene.counts.triangles }),
       // Where a hang point is in the window, and which one is under a point of it (src/scenes/pointing.ts).
       place: (at: number, would?: { family: string; size: string }) => scene.place?.(at, would) ?? null,
+      // Row 169 (the lead's word (1590), 2b): where the ornament is DRAWN, beside the number above. Spread in, so it stands before the interface's host names it. The film's host above is not handed it: the film keeps the number ((1590), 2e).
+      ...{ placeDrawn: (at: number, would?: { family: string; size: string; design?: string | null; finish?: string }) => scene.placeDrawn?.(at, would) ?? null },
       pick: (x, y) => scene.pick?.(x, y) ?? null,
       // Three hand-offs to the scene and the film, each by its call on the scene or on the page's own entry
       // (window.__CTB). Where a call is not there yet the interface does without: the tree keeps the framing of the

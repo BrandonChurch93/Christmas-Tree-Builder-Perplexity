@@ -72,13 +72,16 @@ describe('the ring and its line', () => {
   it('keeps a ring that can be seen on a ball drawn very small', () => {
     expect(landLook({ x: 0, y: 0, r: 1 }, { x: 0, y: 0 }, rem).size).toBeCloseTo(2 * (0.3 * rem + 1.5), 5);
   });
-  it('draws no line when the place is within two ball widths of the pointer', () => {
-    // A ball 21 px wide: 42 px is the bound at 1440 by 900 (decision (1483), 3).
+  it('says a place is far beyond two ball widths from the pointer, and not within them', () => {
+    // A ball 21 px wide: 42 px is the bound at 1440 by 900 (decision (1483), 3). The word is kept for the walks;
+    // since ruling (1590), point 4, the line no longer waits for it (tests/ui-land-line.test.ts).
     expect(LAND_FAR_BALLS).toBe(2);
-    const near = landLook({ x: 400, y: 300, r: 10.5 }, { x: 400 + 42, y: 300 }, rem);
-    expect(near.far).toBe(false);
-    expect(near.line).toBeNull();
+    expect(landLook({ x: 400, y: 300, r: 10.5 }, { x: 400 + 42, y: 300 }, rem).far).toBe(false);
+    expect(landLook({ x: 400, y: 300, r: 10.5 }, { x: 400 + 42.5, y: 300 }, rem).far).toBe(true);
+  });
+  it('draws no line while the pointer is on the ring or inside it', () => {
     expect(landLook({ x: 400, y: 300, r: 10.5 }, { x: 400, y: 300 }, rem).line).toBeNull();
+    expect(landLook({ x: 400, y: 300, r: 10.5 }, { x: 400 + 12, y: 300 }, rem).line).toBeNull();
   });
   it('draws a line from just off the pointer to the rim of the ring when the place is far', () => {
     const p = { x: 400, y: 300, r: 10.5 };

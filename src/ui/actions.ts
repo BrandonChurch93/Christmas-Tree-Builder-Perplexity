@@ -84,6 +84,15 @@ export function wouldHang(kind: Pick<Kind, 'design' | 'size'>, ctx: Ctx): { fami
 }
 
 /**
+ * The same ball as the scene's placeDrawn takes it (row 169 of kit/REQUESTS.md): with its design and its finish,
+ * which tell a ball that is drawn real from a stand-in. The ring under the mouse asks with it where the host
+ * answers the drawn place (src/ui/land.ts, drawnPlace).
+ */
+export function wouldDraw(kind: Pick<Kind, 'design' | 'size' | 'finish'>, ctx: Ctx): { family: string; size: string; design: string; finish: string } {
+  return { ...wouldHang(kind, ctx), design: kind.design, finish: kind.finish };
+}
+
+/**
  * The words for a hang, a move or a copy that found no place: the tree carries all it may, or no free hang point is
  * left where this piece fits. Nothing was hung either way.
  */
