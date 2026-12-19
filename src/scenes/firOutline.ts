@@ -168,11 +168,12 @@ function cornersSeen(band: FirBand, co: number, si: number, camera: Lens, size: 
   return seen;
 }
 
-/** The outline round corners seen, each let out by its own reach. */
-function shapeOf(seen: readonly number[]): FirShape {
+/** The outline round corners seen, each let out by its own reach and by `within` pixels more. */
+function shapeOf(seen: readonly number[], within = 0): FirShape {
   const wide: number[] = [];
   for (let k = 0; k < seen.length; k += 3) {
-    for (let i = 0; i < ROUND.length; i += 2) wide.push(seen[k]! + ROUND[i]! * seen[k + 2]!, seen[k + 1]! + ROUND[i + 1]! * seen[k + 2]!);
+    const r = seen[k + 2]! + within;
+    for (let i = 0; i < ROUND.length; i += 2) wide.push(seen[k]! + ROUND[i]! * r, seen[k + 1]! + ROUND[i + 1]! * r);
   }
   return hullOf(wide);
 }
@@ -208,25 +209,36 @@ export function overFir(shapes: readonly FirShape[], at: { x: number; y: number 
  * Whether a point of the picture, in CSS pixels, lies over the fir: the answer of `overFir` on `firShapes`, by a
  * shorter way. A band whose corners all lie to one side of the point is passed over before its outline is made, and
  * the first band that holds the point ends the asking.
+ *
+ * With `near`, in CSS pixels: whether the fir lies within that far of the point (a press beside the fir). Each corner
+ * is let out by `near` more before its round is laid, the same sum that lets the outline out by the needles, so each
+ * outline grows by the round itself: it holds every point within `near` pixels of the outline as it is without, and
+ * none farther from it than `near` over the cosine of `Math.PI / LET_POINTS` (1.0353 of it). Left out, 0, or not a
+ * number above 0, the answer is the one without it, to the bit.
  */
-export function firOver(tree: GrownTree, turn: number, camera: Lens, size: Size, at: { x: number; y: number }, reach: number = firReach(tree)): boolean {
+export function firOver(tree: GrownTree, turn: number, camera: Lens, size: Size, at: { x: number; y: number }, reach: number = firReach(tree), near = 0): boolean {
   if (!Number.isFinite(at.x) || !Number.isFinite(at.y)) return false;
+  const within = near > 0 && Number.isFinite(near) ? near : 0;
   const co = exact.cos(turn), si = exact.sin(turn);
   const far = reachSeen(camera, size, reach);
   const slack = 1 / exact.cos(Math.PI / LET_POINTS);
   for (const band of firBands(tree)) {
     const seen = cornersSeen(band, co, si, camera, size, far);
-    if (!seen) return at.x >= 0 && at.x <= size.width && at.y >= 0 && at.y <= size.height;
+    if (!seen) {
+      // The whole picture, as without `near`; with it, every point within that far of the picture.
+      const dx = Math.max(-at.x, 0, at.x - size.width), dy = Math.max(-at.y, 0, at.y - size.height);
+      return within > 0 ? Math.hypot(dx, dy) <= within : dx === 0 && dy === 0;
+    }
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (let k = 0; k < seen.length; k += 3) {
-      const r = seen[k + 2]! * slack;
+      const r = (seen[k + 2]! + within) * slack;
       left = Math.min(left, seen[k]! - r);
       right = Math.max(right, seen[k]! + r);
       top = Math.min(top, seen[k + 1]! - r);
       bottom = Math.max(bottom, seen[k + 1]! + r);
     }
     if (at.x < left || at.x > right || at.y < top || at.y > bottom) continue;
-    if (inShape(shapeOf(seen), at.x, at.y)) return true;
+    if (inShape(shapeOf(seen, within), at.x, at.y)) return true;
   }
   return false;
 }
