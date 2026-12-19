@@ -109,8 +109,9 @@ const withoutTheBlade = (text: string): string => {
     // with the word nearblade: the lamps' lines stand outside the near blade's own place, so its mark is named here.
     // The word twigbark (decision (1020), point 3) lays its lines under a mark of its own, TWIG_BARK: named here too.
     // The clothed stem under a lamp (decision (1563), point 4 (b)) lays its lines under a mark of its own, STEM_LAMP:
-    // named here too. The pinned text itself stands as it stood.
-    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK' || word === '#ifdef STEM_LAMP')) deep = 1;
+    // named here too. The knee of a flashing lamp's light (decision (1700), point 3) lays its lines under a mark of
+    // its own, BULB_KNEE: named here too. The pinned text itself stands as it stood.
+    if (deep === 0 && (word === '#ifdef NEAR_BLADE' || word === '#ifdef NEAR_FILL' || word === '#ifdef FAR_PAINT' || word === '#ifdef NEAR_BODY' || word === '#ifdef TWIG_BARK' || word === '#ifdef STEM_LAMP' || word === '#ifdef BULB_KNEE')) deep = 1;
     else if (deep > 0 && /^#if/.test(word)) deep += 1;
     else if (deep > 0 && word === '#endif') deep -= 1;
     else if (deep === 0) out.push(line);
@@ -131,7 +132,7 @@ describe("a finer cut of a room's greens stands behind the word finecut (decisio
     // The pin was 42; glowlast is the forty-third (decision (940), point 3).
     // The pin was 43; paleline is the forty-fourth (decision (946), point 3).
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5).
-    expect(LOOK_WITH_ALL).toHaveLength(60);
+    expect(LOOK_WITH_ALL).toHaveLength(61);
     expect(LOOK_WITH_ALL[28]).toBe('finecut');
     expect([lookOn('finecut'), greensFineCut()]).toEqual([false, false]);
     lookFromAddress('?look=fraser,room,lights');

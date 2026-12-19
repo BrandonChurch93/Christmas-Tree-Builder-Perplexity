@@ -219,7 +219,7 @@ describe('the outline of the fir: a point of the window over the fir, and not me
           // The same in the upper third of the fir, where the fault of the box showed.
           let high = 0;
           const all: number[] = [];
-          let metre = 0, shoots = 0, outside = 0, asks = 0, spent = 0, differ = 0;
+          let metre = 0, shoots = 0, outside = 0, asks = 0, spent = 0, differ = 0, zero = 0;
           for (const turn of [0, 72, 144, 216, 288]) {
             scene.setWindow({ width, height });
             scene.setView({ ...openingView(cat), closer, turn });
@@ -270,11 +270,14 @@ describe('the outline of the fir: a point of the window over the fir, and not me
                 spent += performance.now() - began;
                 asks += 1;
                 if (said !== overFir(outline.shapes, at)) differ += 1;
+                // (1738): a reach of 0, or one that is no number above 0, is the answer without a reach.
+                if (scene.firAt(at, 0) !== said || scene.firAt(at, undefined) !== said) zero += 1;
               }
             }
           }
           expect(outside).toBe(0);
           expect(differ).toBe(0);
+          expect(zero).toBe(0);
           all.sort((p, q) => p - q);
           if (all.length === 0) {
             figures.push(`${ft} ft, ${width} by ${height}, ${name}, five turns: no part of the outline's edge lies in the window; ${outside} of ${shoots} points of shoots and limbs in the window lie outside it; one answer takes ${(spent / asks).toFixed(2)} ms here over ${asks} asks`);
@@ -288,6 +291,127 @@ describe('the outline of the fir: a point of the window over the fir, and not me
         }
         scene.setWindow(null);
         expect(scene.firAt({ x: 10, y: 10 })).toBeNull();
+      } finally {
+        scene.dispose();
+      }
+    }, 300_000);
+  }
+
+  // (1738): the press beside the fir. firAt(at, reach) answers whether the fir lies within `reach` CSS pixels of the
+  // point. Each outline grows by a round of 12 corners that holds the reach, so it holds every point within the reach
+  // of the outline as it is without, and none farther than the reach over the cosine of 15 degrees.
+  for (const ft of [6, 7.5]) {
+    it(`the scene's firAt with a reach of 44 px, the ${ft} ft fir: true within 44 px of the outline, false farther than 45.56 px from it, the air round the leader's tip among the points; and what one ask costs`, () => {
+      const REACH = 44;
+      const BOUND = REACH / Math.cos(Math.PI / 12);
+      expect(BOUND - REACH).toBeLessThan(1.56);
+      const design: Design = { ...firstView(cat, config.defaults, config.seed), heightFt: ft };
+      const scene = createBlockout(config, design);
+      try {
+        expect(scene.firAt({ x: 10, y: 10 }, REACH)).toBeNull();
+        for (const [width, height] of [[1280, 720], [390, 844], [844, 390]] as const) {
+          for (const [closer, name] of [[0, 'the first view'], [1, 'the nearest view']] as const) {
+            let asks = 0, near = 0, far = 0, between = 0, wrongNear = 0, wrongFar = 0, tip = 0, behind = 0, odd = 0;
+            let farthestTrue = 0, nearestFalse = Infinity, plain = 0, reached = 0, timed = 0;
+            for (const turn of [0, 144]) {
+              scene.setWindow({ width, height });
+              scene.setView({ ...openingView(cat), closer, turn });
+              const outline = scene.firOutline()!;
+              const shapes = outline.shapes;
+              const boxes = shapes.map((s) => {
+                let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+                for (let k = 0; k < s.length; k += 2) {
+                  l = Math.min(l, s[k]!); r = Math.max(r, s[k]!); t = Math.min(t, s[k + 1]!); b = Math.max(b, s[k + 1]!);
+                }
+                return { l, t, r, b };
+              });
+              // A band behind the lens takes the whole picture: counted, so that it is seen whether a view has one.
+              for (const s of shapes) if (s.length === 8 && s[0] === 0 && s[1] === 0 && s[2] === width && s[5] === height) behind += 1;
+              // Pixels from a point to the outline as it is without a reach: 0 inside it.
+              const away = (x: number, y: number): number => {
+                let best = Infinity;
+                for (let i = 0; i < shapes.length; i += 1) {
+                  const bx = boxes[i]!;
+                  if (Math.hypot(Math.max(bx.l - x, 0, x - bx.r), Math.max(bx.t - y, 0, y - bx.b)) >= best) continue;
+                  const s = shapes[i]!;
+                  if (inShape(s, x, y)) return 0;
+                  const n = s.length >> 1;
+                  for (let a = 0; a < n; a += 1) {
+                    const b = (a + 1) % n;
+                    const ax = s[2 * a]!, ay = s[2 * a + 1]!, ex = s[2 * b]! - ax, ey = s[2 * b + 1]! - ay;
+                    const len = ex * ex + ey * ey;
+                    const t = len > 0 ? Math.min(1, Math.max(0, ((x - ax) * ex + (y - ay) * ey) / len)) : 0;
+                    best = Math.min(best, Math.hypot(x - ax - ex * t, y - ay - ey * t));
+                  }
+                }
+                return best;
+              };
+              const points: number[] = [];
+              // All over the window and a little past it, as the rows above ask.
+              for (let gx = -2; gx <= 42; gx += 1) for (let gy = -2; gy <= 27; gy += 1) points.push((gx / 40) * width + 0.37, (gy / 25) * height + 0.61);
+              const grid = points.length;
+              // Rounds about points of the outline's edge, where the answer turns.
+              const rim = edge(shapes, { width, height });
+              for (let k = 0; k < rim.length; k += 2 * 23) {
+                for (const r of [30, 43, 45, 47, 60]) {
+                  for (let i = 0; i < 8; i += 1) points.push(rim[k]! + Math.sin((i / 8) * 2 * Math.PI + k) * r, rim[k + 1]! + Math.cos((i / 8) * 2 * Math.PI + k) * r);
+                }
+              }
+              // The air round the leader's tip: the top of the outline, wherever it lies, and rounds about it.
+              let top = { x: 0, y: Infinity };
+              for (const s of shapes) for (let k = 0; k < s.length; k += 2) if (s[k + 1]! < top.y) top = { x: s[k]!, y: s[k + 1]! };
+              const from = points.length;
+              for (const r of [20, 40, 43, 43.9, 45.6, 47, 50, 70]) {
+                for (let i = 0; i < 16; i += 1) points.push(top.x + Math.sin((i / 16) * 2 * Math.PI) * r, top.y - Math.cos((i / 16) * 2 * Math.PI) * r);
+              }
+              // Straight above the top the outline is exactly that far: nothing of it lies higher.
+              if (behind === 0) {
+                expect(away(top.x, top.y - 43)).toBeCloseTo(43, 6);
+                expect(scene.firAt({ x: top.x, y: top.y - 43 }, REACH)).toBe(true);
+                expect(scene.firAt({ x: top.x, y: top.y - 45.6 }, REACH)).toBe(false);
+                expect(scene.firAt({ x: top.x, y: top.y - 43 })).toBe(false);
+              }
+              for (let k = 0; k < points.length; k += 2) {
+                const at = { x: points[k]!, y: points[k + 1]! };
+                const d = away(at.x, at.y);
+                const said = scene.firAt(at, REACH);
+                asks += 1;
+                if (k >= from) tip += 1;
+                if (said) farthestTrue = Math.max(farthestTrue, d);
+                else nearestFalse = Math.min(nearestFalse, d);
+                if (d <= REACH - 1e-9) {
+                  near += 1;
+                  if (said !== true) wrongNear += 1;
+                } else if (d > BOUND + 1e-9) {
+                  far += 1;
+                  if (said !== false) wrongFar += 1;
+                } else between += 1;
+                // A reach that is no number above 0 is no reach.
+                if (k < 200 && (scene.firAt(at, -5) !== scene.firAt(at) || scene.firAt(at, Number.NaN) !== scene.firAt(at) || scene.firAt(at, Infinity) !== scene.firAt(at))) odd += 1;
+              }
+              // What one ask costs, with the reach and without, turn about, over the points of the window.
+              for (let k = 0; k < grid; k += 2) {
+                const at = { x: points[k]!, y: points[k + 1]! };
+                let began = performance.now();
+                scene.firAt(at);
+                plain += performance.now() - began;
+                began = performance.now();
+                scene.firAt(at, REACH);
+                reached += performance.now() - began;
+                timed += 1;
+              }
+            }
+            expect(wrongNear).toBe(0);
+            expect(wrongFar).toBe(0);
+            expect(odd).toBe(0);
+            expect(near).toBeGreaterThan(0);
+            figures.push(
+              `reach 44, ${ft} ft, ${width} by ${height}, ${name}, two turns: ${asks} points asked (${tip} of them round the leader's tip): ${near} within 44 px of the outline, ${wrongNear} of them not true; ` +
+                `${far} farther than ${BOUND.toFixed(2)} px, ${wrongFar} of them not false; ${between} between the two; the farthest true ${farthestTrue.toFixed(2)} px, the nearest false ${Number.isFinite(nearestFalse) ? nearestFalse.toFixed(2) + ' px' : 'none'}; ` +
+                `bands behind the lens ${behind}; one ask ${(plain / timed).toFixed(2)} ms without the reach, ${(reached / timed).toFixed(2)} ms with it, over ${timed} asks each`,
+            );
+          }
+        }
       } finally {
         scene.dispose();
       }
