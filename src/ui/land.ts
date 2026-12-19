@@ -118,6 +118,39 @@ export function landRing(free: { x: number; y: number; r: number }, would: { x: 
   return would;
 }
 
+/** The ball that would hang, as the scene's placeDrawn takes it: wouldHang's two, and its design and finish. */
+export interface WouldDraw {
+  family: string;
+  size: string;
+  design?: string | null;
+  finish?: string;
+}
+
+/** A host's two answers to where a hang point's ornament is in the window: the number's place and the drawn one. */
+export interface PlaceHost {
+  place?(at: number, would?: WouldDraw): { x: number; y: number; r: number } | null;
+  placeDrawn?(at: number, would?: WouldDraw): { x: number; y: number; r: number } | null;
+}
+
+/**
+ * Where the ornament of hang point `at` is DRAWN in the window (ruling (1590), point 5; row 169 of kit/REQUESTS.md).
+ * A real ball hangs higher than the number the scene's `place` answers, close under its twig: at the whole tree by
+ * 1.5 to 4.2 px and at the nearest view by 41 to 43 px, as the rooms builder measured on drawn pixels (ruling
+ * (1589), point 4). So the rings that stand ON a ball ask the scene's second question: the ring under the mouse,
+ * the gold ring of the chosen ball with the bar over it, and the keys' ring.
+ *
+ * A host that has `placeDrawn` is asked it, and its answer stands, a null too: the scene says then that it cannot
+ * show the ornament, and the number is not put in its place. A host that has none is asked `place` as before: the
+ * film's host (src/ui/film.ts keeps `place`, so no film frame moves) and every host older than row 169. One ask
+ * for one place, a frame: a walk over all the hang points keeps asking `place` (the scene keeps a drawn middle
+ * once it is found, but the first ask for a place walks the tree's stems).
+ * Nothing here decides where a ball goes.
+ */
+export function drawnPlace(host: PlaceHost, at: number, would?: WouldDraw): { x: number; y: number; r: number } | null {
+  if (host.placeDrawn) return host.placeDrawn(at, would);
+  return host.place ? host.place(at, would) : null;
+}
+
 /** A few hang points spread over the tree: every turn and every zoom moves the window place of at least one of them. */
 export const LAND_PROBES: readonly number[] = [0, 40, 90, 150, 220];
 

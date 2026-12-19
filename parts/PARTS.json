@@ -151,7 +151,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208",
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7",
    "note": "Two crossed flat blades a twig."
   },
   {
@@ -163,7 +163,7 @@
    "files": [
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "4f305139853771651344cf9fbe0ae9fba064f7590fa2b9e5dc550cbe195479cd",
+   "standInHash": "c2fd2c5f8ff93758a7ac0db53c2ceaede3eb189824dee0702738a92b9fa55561",
    "note": "Not drawn by default: the blades stand in for them. The real needles (src/world/tree/twig.ts, fraser.ts) sit behind the switch ?look=fraser, off by default; first version, not judged."
   },
   {
@@ -175,7 +175,7 @@
    "files": [
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "4f305139853771651344cf9fbe0ae9fba064f7590fa2b9e5dc550cbe195479cd",
+   "standInHash": "c2fd2c5f8ff93758a7ac0db53c2ceaede3eb189824dee0702738a92b9fa55561",
    "note": "Not drawn: limbs are one flat colour."
   },
   {
@@ -188,7 +188,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208",
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7",
    "note": "A plain tapered tube."
   },
   {
@@ -432,7 +432,7 @@
    "files": [
     "src/scenes/blockout.ts"
    ],
-   "standInHash": "9c5753dbae2902242dcdd749e94aa088ead1f551da8a7e5a93967bddb3475625",
+   "standInHash": "5a943adf6ba6fe1cb142c172ff8605d98698109ee91a8af22c02c83803b605bd",
    "note": "One level that scales the unlit room and tree."
   },
   {
@@ -457,7 +457,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-spruce",
@@ -469,7 +469,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-aluminum",
@@ -481,7 +481,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-heights",
@@ -493,7 +493,7 @@
     "src/world/tree/grow.ts",
     "src/world/tree/standin.ts"
    ],
-   "standInHash": "a562c7e5977ca1373de834519a0d944e86cf4ad9f5dc8396d26e16bfb6e2a208"
+   "standInHash": "f1a7cb7a611d258e43431006aade41908655809d38e29e8dbd39426aed1f62b7"
   },
   {
    "id": "tree-snow",
@@ -1366,7 +1366,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "15c1eb9279b20fc809c03ba0419e05996cc4376eed104e49a849002517eb2b5f",
+   "standInHash": "93501b644e06a988be91250cace989aa4245278355b40fb125b24de9d45be091",
    "note": "The pills, the hint and the counts are written; nothing in them is drawn from a stand-in, and they keep the state until the finished interface of Phase 4."
   },
   {
@@ -1378,7 +1378,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "15c1eb9279b20fc809c03ba0419e05996cc4376eed104e49a849002517eb2b5f",
+   "standInHash": "93501b644e06a988be91250cace989aa4245278355b40fb125b24de9d45be091",
    "note": "The ring, the tag and its duplicate and remove buttons are written; they do not show yet, since the scene does not say where an ornament is in the window or which hang point a click met."
   },
   {
@@ -1390,7 +1390,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "15c1eb9279b20fc809c03ba0419e05996cc4376eed104e49a849002517eb2b5f",
+   "standInHash": "93501b644e06a988be91250cace989aa4245278355b40fb125b24de9d45be091",
    "note": "Photo mode is written with save and copy link; the three frames are named and crop nothing, and the tree keeps the framing made for the panel."
   },
   {
@@ -1402,7 +1402,7 @@
    "files": [
     "src/ui/mount.ts"
    ],
-   "standInHash": "15c1eb9279b20fc809c03ba0419e05996cc4376eed104e49a849002517eb2b5f",
+   "standInHash": "93501b644e06a988be91250cace989aa4245278355b40fb125b24de9d45be091",
    "note": "The control is written, with the link shown when the clipboard is refused; nothing in it is drawn from a stand-in, and it keeps the state until the finished interface of Phase 4."
   },
   {

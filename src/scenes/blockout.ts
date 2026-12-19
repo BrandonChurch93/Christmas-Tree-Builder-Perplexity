@@ -39,7 +39,7 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { pickAt, placeOf, seatsOf, tapOf, type HangSeat, type Sight, type WouldHang } from './pointing';
+import { pickAt, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
 import { keepTap } from './seenTap';
@@ -1298,7 +1298,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     if (!frameFor) return null;
     return {
       tree,
-      ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size })),
+      // Row 169: the design and the finish go with each, for the drawn place alone (placeDrawn); the number reads neither.
+      ornaments: moment.ornaments.map((o) => ({ at: o.at, family: familyOf(o.design, cat), size: o.size, design: o.design, finish: o.finish })),
       turn: viewTurn(view) + (moment.turn * Math.PI) / 180,
       // In a frame of the film the picture is the film camera's, so a place is counted in that picture.
       camera: api.film && filmFrame ? filmFrame.camera : ownCamera(),
@@ -1339,6 +1340,11 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
     place(at: number, would?: WouldHang) {
       const sight = sightNow();
       return sight ? placeOf(sight, at, would) : null;
+    },
+    // Row 169: where the ornament is drawn, beside the number above. The film's interface and the tools keep `place`.
+    placeDrawn(at: number, would?: WouldHang) {
+      const sight = sightNow();
+      return sight ? placeDrawn(sight, at, would) : null;
     },
     // The seen place (./seenPlace.ts): a buried free place is passed over while an open one is in reach. The size to
     // be hung is read where the caller says it; where it does not, the smallest is read, which buries the fewest.

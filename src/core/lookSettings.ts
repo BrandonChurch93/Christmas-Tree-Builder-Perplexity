@@ -22,9 +22,9 @@ export interface TwigLevelRule {
  * with the three real parts, so the page's Real units switch shows it. `all` switches no other trial on. A kept
  * word still answers to its own name, and a word with a minus before it is switched off.
  */
-export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow';
+export type LookPart = 'fraser' | 'room' | 'lights' | 'boughs' | 'size' | 'lap' | 'whorl' | 'pools' | 'lowseat' | 'shoot' | 'midrib' | 'farlight' | 'tuft' | 'needle' | 'topwood' | 'onestem' | 'carry' | 'seen' | 'face' | 'glow' | 'finebulb' | 'spark' | 'gleam' | 'poolgreen' | 'blade' | 'bowroll' | 'bandpaint' | 'comb' | 'keen' | 'lamp' | 'warm' | 'grain' | 'glint' | 'facet' | 'fuller' | 'dot' | 'phone' | 'twiglet' | 'slim' | 'bold' | 'tight' | 'spread' | 'tips' | 'nearlamp' | 'finecard' | 'thinfrom' | 'finewood' | 'thinall' | 'thinfront' | 'lit' | 'greencomb' | 'mildsmooth' | 'keenall' | 'finecut' | 'farfresh' | 'needlesfar' | 'needlespair' | 'needlesease' | 'realbulb' | 'showmotion' | 'microglass' | 'nearneedle' | 'quietbud' | 'twigbrown' | 'nearblade' | 'nearfill' | 'farpaint' | 'restneedle' | 'roundblade' | 'bladegreen' | 'finestready' | 'toplay' | 'paleline' | 'glowlast' | 'lampbody' | 'stipple' | 'bladetip' | 'lampwash' | 'bladebody' | 'bladeslim' | 'lamphue' | 'twigbark' | 'limbbark' | 'limbout' | 'restlift' | 'liftunguarded' | 'liftlow' | 'liftsmall' | 'needlelow' | 'nearclothe' | 'nearunder' | 'neartwig' | 'twigslim';
 const LOOK_PARTS: readonly LookPart[] = ['fraser', 'room', 'lights'];
-export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow'];
+export const LOOK_TRIALS: readonly LookPart[] = ['boughs', 'size', 'lap', 'whorl', 'pools', 'lowseat', 'shoot', 'midrib', 'farlight', 'tuft', 'needle', 'topwood', 'onestem', 'carry', 'seen', 'face', 'glow', 'finebulb', 'spark', 'gleam', 'poolgreen', 'blade', 'bowroll', 'bandpaint', 'comb', 'keen', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'twiglet', 'slim', 'bold', 'tight', 'spread', 'tips', 'nearlamp', 'finecard', 'thinfrom', 'finewood', 'thinall', 'thinfront', 'lit', 'greencomb', 'mildsmooth', 'keenall', 'finecut', 'farfresh', 'needlesfar', 'needlespair', 'needlesease', 'realbulb', 'showmotion', 'microglass', 'nearneedle', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'farpaint', 'restneedle', 'roundblade', 'bladegreen', 'finestready', 'toplay', 'paleline', 'glowlast', 'lampbody', 'stipple', 'bladetip', 'lampwash', 'bladebody', 'bladeslim', 'lamphue', 'twigbark', 'limbbark', 'limbout', 'restlift', 'liftunguarded', 'liftlow', 'liftsmall', 'needlelow', 'nearclothe', 'nearunder', 'neartwig', 'twigslim'];
 /**
  * The trials that are kept and on from the start (decision (95): H8's three, the seat, the face and the spot, as
  * one lay). Each stays a word, so a tool, a test or a page address can switch one off for a comparison.
@@ -201,6 +201,29 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * softer. At the first view nothing changes (every shoot is a card there already: 0 of 3,983,184 dots differ).
  * So every Medium is under the setting, by any pointer; High keeps the makes, and with it every kept frame.
  * KNOWN AND NOT CURED: a far card seen on its edge draws as a hairline one row of dots high; it stood before this.
+ * THE NEAR SHOOT CLOTHED (decision (1446), points 4 and 5; a TRIAL, the word `nearclothe`, off and outside the
+ * word all). The cards cured the bare stems at Medium and left the nearest shoots broad, pale and soft: at own dots
+ * a card reads as no needle. With the word, at Medium alone and on the fir alone (never a room's greens), the
+ * nearest shoots ride in the full and the lighter make again by the caps that stand, and their stem is clothed by
+ * paint: its wood colours are turned toward the needle's deep green (fraser.nearClothe), as a stem that stands in
+ * its needles' shade. No triangle more than the makes had before the cards, and no row of a shader: the paint is
+ * three colours given to the make. High, Low and every kept frame are under none of it: ?look=all,nearclothe.
+ * THE CARD UNDER AND THE TWIG PAINTED (decision (1465), points 4 to 7; two TRIALS more, off and outside the word
+ * all). Drawn Dec 18: with nearclothe a painted stem stood dark in its needles, but the limb's own tube under a
+ * shoot (one year's wood, grow.ts: a shoot lies along it) stood bare and red-brown, thicker than the stem, where
+ * c67's card had covered it. `nearunder` (with nearclothe alone): a shoot that rides in the full or the lighter
+ * make is drawn as its far card too, under its needles, so the card covers stem and tube as it does in c67; a
+ * card's triangles a shoot more. `neartwig` (a word of its own, Medium alone, the fir alone): the limb tubes a
+ * shoot lies along are drawn with the bark's own program and their two bark colours turned toward the needle's
+ * green (fraser.nearTwig); no triangle more, no row of a shader. ?look=all,nearclothe,nearunder,neartwig.
+ * `twigslim` (the fourth step, decision (1479); with neartwig alone): a painted tube is drawn thinner than a
+ * needle is wide (fraser.twigSlim). ?look=all,nearclothe,neartwig,twigslim.
+ * ON WITH THE WORD ALL (decision (1536), points 4 to 6): nearclothe, neartwig and twigslim are words of the word
+ * all from here, so a visitor at Medium with no address word gets the make on the fir. nearunder stays a trial, off
+ * and outside all. Low and High are under none of it, as before; a film frame and a kept frame are drawn at High's
+ * ask, so none takes it. ONE WORD TURNS THE MAKE OFF: ?look=all,-nearclothe. The painted twig and its thinner tube
+ * act only where nearclothe is on (fraser.ts, nearTwigged), so without it Medium is every shoot a far card and the
+ * limbs' one mesh again, as before the make.
  * THE LIFT IN A SMALL PICTURE (decisions (1240), points C 6 and C 7, and (1251), point C). Drawn Dec 18 at High at
  * the nearest view: in a picture 390 by 844 at ratio 1 the lift's 3,286 shoots with their body ran together to a
  * flat green over the upper part, and at ratio 2 its 3,000 stood darker than the fir as it rides, with no less
@@ -220,7 +243,7 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * THE BODY AT REST ALONE (decision (1300), point 3): but for the measures 1,738 to 2,319, where at rest the thin
  * shoots of a move take their body and no card becomes a shoot (lookSettings.fraser.restBody).
  */
-export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift'];
+export const LOOK_WITH_ALL: readonly LookPart[] = ['boughs', 'size', 'whorl', 'lowseat', 'tuft', 'topwood', 'onestem', 'poolgreen', 'bandpaint', 'comb', 'keen', 'spark', 'lamp', 'warm', 'grain', 'glint', 'facet', 'fuller', 'dot', 'phone', 'slim', 'spread', 'tips', 'finecard', 'thinfrom', 'lit', 'finewood', 'greencomb', 'finecut', 'mildsmooth', 'needlespair', 'needlesease', 'showmotion', 'microglass', 'quietbud', 'twigbrown', 'nearblade', 'nearfill', 'restneedle', 'roundblade', 'bladegreen', 'toplay', 'glowlast', 'paleline', 'stipple', 'lampbody', 'lampwash', 'bladetip', 'bladebody', 'lamphue', 'twigbark', 'limbbark', 'restlift', 'nearclothe', 'neartwig', 'twigslim'];
 /**
  * Whether a live page whose address has no look word opens on the real units (decision (256), point 2): the one
  * constant of the flip. No until the lead's word; one line turns it.
@@ -2618,6 +2641,40 @@ export const lookSettings = {
      * word `needlelow` holds it off.
      */
     needleFromDetail: 0.5,
+    /**
+     * THE NEAR SHOOT CLOTHED (above; the trial word `nearclothe`). `fromDetail`: the least ask of a level at which
+     * the word acts (over Low's 0.173 and at or under Medium's 0.462; under needleFromDetail a level is not High).
+     * `paint`: how far a stem's wood colours go toward the needle's green, 0 not at all, 1 wholly. `shade`: that
+     * green as a share of the needle's upper face (fraser.colour.top), the stem standing under its needles.
+     * Drawn Dec 18 on the tablet at Medium: at 0.75 and 1.6 the stem stood olive and pale, a painted stick; at 0.9
+     * and 0.5 dark with a brown cast; at 1 and 0.5 dark, the red-brown share of the box within 0.2 of the cards.
+     * `lamp`: the share of a lamp's own near light a clothed stem takes (decision (1563), point 4 (b)): its needles
+     * stand between it and the lamp. 1 all of it, as before; 0 none. The lamps' light together and the room's it
+     * keeps. Drawn Dec 18 in a phone's window at Medium: at 1, three stems by the lamps stood lit olive and bare.
+     */
+    nearClothe: { fromDetail: 0.3, paint: 1, shade: 0.5, lamp: 0 },
+    /**
+     * THE TWIG PAINTED (above; the trial word `neartwig`). `paint`: how far the two bark colours of a limb tube
+     * that a shoot lies along go toward the needle's green, 0 not at all, 1 wholly. `shade`: that green as a share
+     * of the needle's upper face (fraser.colour.top). It acts at the asks nearClothe acts at. DRAWN Dec 18 at 0.9 and at 0.75: no difference told by eye or by the red-brown share. With the look on, 3,325 of the 7.5 ft fir's 3,676 limb tubes carry a shoot of their own along them and so take this paint (ownShoots, standin.ts); the 351 others are the trunk and old wood, 207 of them with only a side shoot at their node, which took the paint until the fourth step and take it no more.
+     */
+    nearTwig: { paint: 0.9, shade: 0.5 },
+    /**
+     * THE TWIG THINNER THAN A NEEDLE (decision (1479), points 3 and 4; a TRIAL, the word `twigslim`, off and
+     * outside the word all; it acts only where `neartwig` acts and only on the tubes that word paints). COUNTED
+     * Dec 18 at a tablet's nearest view at Medium with nearclothe on: of the fir's 3,676 limb tubes 5 have their own
+     * shoot in a needle make, 2,906 have it as a far card, 414 have it not drawn, 351 have none. So the rod that
+     * stood bare is a tube whose own shoot is still a flat card: the round tube, up to 7 mm in radius, stands before
+     * its card's needles, and the near cards that hid it are needles now. `widest`: the greatest radius of such a
+     * tube, in metres. DRAWN Dec 18 at 1440 by 900, ratio 2, the nearest view: at 0.0017 (the make's stem at its
+     * foot, fraser.stemRadius) and at 0.0011 the three tubes of the lit box still stood as rods; at 0.0006 (1.2 mm
+     * across, about half a needle's width, fraser.needleWidth) what is left to see along them is their own card's
+     * drawn stem and the make's stems. No triangle more: the painted tubes take corners of their own, drawn
+     * nearer their axis. A lift of the tube's own shoot into the lighter make where a make shoot begins at its end
+     * was drawn too (28 shoots, 10,916 triangles more) and is not kept: the rods stood as before and the patch
+     * around the lifted shoots was darker and showed more wood.
+     */
+    twigSlim: { widest: 0.0006 },
     /**
      * The least measure of a picture, in dots to a metre at one metre from the lens, at which the lift stands at
      * rest (THE LIFT IN A SMALL PICTURE, above). 1,000,000: above every measure a picture can have, so by default
