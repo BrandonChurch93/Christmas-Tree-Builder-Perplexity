@@ -202,6 +202,12 @@ export interface NameStand {
  * the bar is turned under, where the room's foot or two controls in its row leave it no room. Its middle is the
  * ornament's wherever that holds it whole. Where the room is too narrow to hold it whole across, or it has no size
  * (a sheet draws no name), it stays under its ornament as before. The film's name is not passed through this.
+ *
+ * `bare`: the bar is away (a ball just hung by the pointer, ruling (1466), 3). The place over the bar was then a
+ * place over nothing: at 844 by 390 the name of the measured ball stood 66.9 px over its ring. So with the bar away
+ * the name that goes over its ornament stands where the bar would, and keeps from the ring the gap the bar keeps from
+ * it (BAR_GAP_REM; ruling (1711), 3 (5)). Its place under the ornament is as it was, and so is every place of it
+ * where the bar is turned under.
  */
 export function namePlace(
   x: number,
@@ -213,10 +219,11 @@ export function namePlace(
   name: { width: number; height: number },
   room: Box,
   controls: readonly Box[] = [],
+  bare = false,
 ): NameStand {
   const sized = Number.isFinite(name.width) && name.width > 0 && Number.isFinite(name.height) && name.height > 0;
   if (!sized || !wordFits(name.width, room, rem)) return { x, top: place.tagY, height: sized ? name.height : 0, over: false };
-  const at = wordPlace(x, y, r, rem, place, bar, name, room, controls);
+  const at = bare && !place.under ? wordStand(x, rem, place.tagY, place.barY - name.height, name, room, controls) : wordPlace(x, y, r, rem, place, bar, name, room, controls);
   return { x: at.x, top: at.top, height: name.height, over: at.top + name.height <= y };
 }
 

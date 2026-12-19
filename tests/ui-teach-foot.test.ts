@@ -208,7 +208,7 @@ describe('the name of a chosen ornament beside a panel', () => {
     const plainTop = 'tag.style.top = `${where.tagY}px`;';
     expect(draw.split(plainTop).length).toBe(2);
     // The one call of the rule (ruling (1656), 4: namePlace, where nameMid was called), and it is not made in the film.
-    const cure = 'const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes());';
+    const cure = "const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes(), marker.hasAttribute('data-bare'));";
     expect(draw.split(cure).length).toBe(2);
     expect(draw.split('namePlace(').length).toBe(2);
     expect(mount).not.toContain('nameMid(');
@@ -317,6 +317,39 @@ describe('the name of a chosen ornament, whole across and down', () => {
     expect(namePlace(340, 200, 12, rem14, place, BAR14, NAME, narrow, corner)).toEqual({ x: 340, top: place.tagY, height: NAME.height, over: false });
     expect(namePlace(340, 200, 12, rem14, place, BAR14, { width: 0, height: 0 }, room14, corner)).toEqual({ x: 340, top: place.tagY, height: 0, over: false });
     expect(namePlace(340, 200, 12, rem14, place, BAR14, { width: Number.NaN, height: 24 }, room14, corner)).toEqual({ x: 340, top: place.tagY, height: 0, over: false });
+  });
+
+  it('ruling (1711), 3 (5): with the bar away the name that goes over its ball keeps from the ring the gap the bar keeps, not the bar\'s place besides', () => {
+    const place = placeOf(low.x, low.y, low.r);
+    const ring = low.y - low.r;
+    // The measured case with the bar there: the name over the bar, 66.9 px over the ring.
+    const there = namePlace(low.x, low.y, low.r, rem14, place, BAR14, NAME, room14, corner);
+    expect(ring - (there.top + NAME.height)).toBeCloseTo(66.9, 1);
+    expect(namePlace(low.x, low.y, low.r, rem14, place, BAR14, NAME, room14, corner, false)).toEqual(there);
+    // The bar away: the name where the bar would stand, by the bar's own gap from the ring. No new number.
+    const bare = namePlace(low.x, low.y, low.r, rem14, place, BAR14, NAME, room14, corner, true);
+    expect(bare.over).toBe(true);
+    expect(bare.x).toBe(low.x);
+    expect(bare.top + NAME.height).toBeCloseTo(place.barY, 9);
+    expect(ring - (bare.top + NAME.height)).toBeCloseTo(BAR_GAP_REM * rem14, 9);
+    expect(ring - (bare.top + NAME.height)).toBeCloseTo(11.2, 9);
+    expect(bare.top).toBeCloseTo(300.04, 2);
+    const is = box(bare, NAME);
+    expect(whole(is)).toBe(true);
+    for (const c of corner) expect(meets(is, c)).toBe(false);
+    // The line that teaches the press shows only with the bar away: it stands over the name by its own gap, never on it.
+    const up = lineOverName(low.x, low.y, rem14, lineAsBefore(low, drop), LINE, bare, room14, corner)!;
+    expect(up).not.toBeNull();
+    expect(bare.top - (up.top + LINE.height)).toBeCloseTo(CLEAR_REM * rem14, 9);
+    expect(whole(box(up, LINE))).toBe(true);
+    // Under its ball the name is where it was, bar or no bar; and so is every place of it where the bar is turned under.
+    const mid = { x: 560, y: 200, r: 12 };
+    expect(namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner, true)).toEqual(namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner));
+    const turned = { under: true, barX: low.x, barY: low.y + low.r + BAR_GAP_REM * rem14, tagY: low.y + low.r + BAR_GAP_REM * rem14 + BAR14.height + TAG_GAP_REM * rem14 };
+    expect(namePlace(low.x, low.y, low.r, rem14, turned, BAR14, NAME, room14, corner, true)).toEqual(namePlace(low.x, low.y, low.r, rem14, turned, BAR14, NAME, room14, corner));
+    // The page says so from the marker itself, the same word by which the bar is hidden and the line is shown.
+    expect(draw).toContain("controlBoxes(), marker.hasAttribute('data-bare'));");
+    expect(mount).toContain("marker.toggleAttribute('data-bare', away);");
   });
 
   it('the order of (1656), 3: the name nearest its ball; where both stand over it, the line over the name, never on it', () => {

@@ -3,7 +3,7 @@
 // page now answers such a press at the toast's place: in the Ornaments step only, only where nothing is armed or
 // chosen, only inside the scene's box of the tree; a press beside the tree stays silent; never in the film.
 // The rule is src/ui/first.ts, noBranchWords; src/ui/mount.ts asks it in onTree. No browser is opened.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { copy } from '../src/ui/copy';
 import { noBranchWords, type NoBranchAsk } from '../src/ui/first';
@@ -82,8 +82,8 @@ describe('row 174: the page asks the rule in onTree, and changes nothing else of
     expect(mount.split('noBranchWords(').length - 1).toBe(1);
   });
 
-  it('it is told the film, the step, whether the press let go, the scene\'s own box and the pointer of the press', () => {
-    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, x, y, pointer: lastPointer }, copy.added);");
+  it('it is told the film, the step, whether the press let go, the scene\'s own box, its answer for the fir and the pointer of the press', () => {
+    expect(body).toContain("noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, fir: () => host.firAt?.({ x, y }) ?? null, x, y, pointer: lastPointer }, copy.added);");
   });
 
   it('the line goes to the toast, which has its clock and is spoken', () => {
@@ -101,5 +101,89 @@ describe('row 174: the page asks the rule in onTree, and changes nothing else of
     const point = body.slice(body.indexOf('return did;'));
     expect(point).not.toContain('noBranchWords');
     expect(point).toContain("return onPoint(at) !== 'idle';");
+  });
+});
+
+// Ruling (1711), 4. The box round the whole tree reaches past the fir at its upper corners (the fir is narrow at its
+// top, the box as wide as its foot): a press on the wall there was told "No branch right here" ((1683) 2 (b): 401, 47
+// at 1024 by 768; 540, 45 at 1280 by 720; 33, 110 at 390 by 844, the page's numbers). The scene now answers whether a
+// point lies over the fir (firAt, its outline; tests/scene-fir-outline.test.ts), and the page asks that where it
+// asked the box. Here the scene's answer is a stand-in: what the rule does with each answer.
+describe('ruling (1711), 4: over the fir is the scene\'s answer; the box stands in where it gives none', () => {
+  const corners = [{ x: box.left + 3, y: box.top + 3 }, { x: box.right - 3, y: box.top + 3 }];
+
+  it('a press in an upper corner of the box beside the fir says nothing, by mouse, finger or pen', () => {
+    for (const at of corners) {
+      // By the box alone it was answered: the blemish.
+      expect(noBranchWords(press(at), words)).toBe(words.noBranch);
+      for (const pointer of ['mouse', 'touch', 'pen']) expect(noBranchWords(press({ ...at, pointer, fir: () => false }), words)).toBeNull();
+    }
+    // Beside the fir is beside the fir wherever in the box the press falls.
+    expect(noBranchWords(press({ fir: () => false }), words)).toBeNull();
+  });
+
+  it('a press over the fir where no ball can hang says the line', () => {
+    expect(noBranchWords(press({ fir: () => true }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir: () => true, pointer: 'touch' }), words)).toBe(words.noBranchTouch);
+    expect(noBranchWords(press({ fir: () => true, pointer: 'pen' }), words)).toBe(words.noBranchTouch);
+    // The scene's answer is the answer: it is not asked of the box a second time.
+    expect(noBranchWords(press({ fir: () => true, box: null }), words)).toBe(words.noBranch);
+    expect(noBranchWords(press({ fir: () => true, x: box.left - 40 }), words)).toBe(words.noBranch);
+  });
+
+  it('where the scene answers null, or a host has no such answer, the box stands in as before', () => {
+    for (const fir of [() => null, undefined]) {
+      expect(noBranchWords(press({ fir }), words)).toBe(words.noBranch);
+      expect(noBranchWords(press({ fir, pointer: 'touch' }), words)).toBe(words.noBranchTouch);
+      for (const at of corners) expect(noBranchWords(press({ ...at, fir }), words)).toBe(words.noBranch);
+      expect(noBranchWords(press({ fir, x: box.left - 1 }), words)).toBeNull();
+      expect(noBranchWords(press({ fir, y: box.bottom + 1 }), words)).toBeNull();
+      expect(noBranchWords(press({ fir, box: null }), words)).toBeNull();
+      expect(noBranchWords(press({ fir, x: Number.NaN }), words)).toBeNull();
+    }
+  });
+
+  it('the scene is asked once, and only when the step and the hand are right: never in the film', () => {
+    let asks = 0;
+    const fir = (): boolean => {
+      asks += 1;
+      return true;
+    };
+    expect(noBranchWords(press({ fir, film: true }), words)).toBeNull();
+    expect(noBranchWords(press({ fir, held: true }), words)).toBeNull();
+    for (const step of ['Tree', 'Lights', 'Garland', 'Topper', 'Room', 'Share', '']) expect(noBranchWords(press({ fir, step }), words)).toBeNull();
+    expect(asks).toBe(0);
+    expect(noBranchWords(press({ fir }), words)).toBe(words.noBranch);
+    expect(asks).toBe(1);
+  });
+
+  it('the page asks the scene at this one place, hands the press as it came, and keeps no outline of its own', () => {
+    expect(mount.split('host.firAt').length - 1).toBe(1);
+    expect(mount.split('firAt').length - 1).toBe(2);
+    expect(mount).toContain('  firAt?(at: { x: number; y: number }): boolean | null;');
+    // The places that need a rectangle keep the box: the hint's place and the look's name in photo mode.
+    expect(mount.split('host.treeBox?.() ?? null').length - 1).toBe(3);
+    // No second telling in src/ui ((1531), 4): no file of the interface names the outline's own rules.
+    const ui = new URL('../src/ui/', import.meta.url);
+    for (const f of readdirSync(ui).filter((n) => n.endsWith('.ts'))) {
+      const text = readFileSync(new URL(f, ui), 'utf8');
+      expect(text, f).not.toMatch(/\b(firOutline|firShapes|firOver|overFir|firBands)\b/);
+      if (f !== 'mount.ts') expect(text, f).not.toContain('firAt');
+    }
+  });
+
+  it('the page is handed the scene\'s own answer, and the film\'s host is handed none', () => {
+    const main = readFileSync(new URL('../src/main.ts', import.meta.url), 'utf8');
+    expect(main.split('firAt').length - 1).toBe(2);
+    expect(main).toContain('      treeBox: () => page().treeBox?.() ?? null,\n      firAt: (at) => scene.firAt?.(at) ?? null,\n');
+    const scene = readFileSync(new URL('../src/scenes/scene.ts', import.meta.url), 'utf8');
+    expect(scene).toContain('  firAt?(at: { x: number; y: number }): boolean | null;');
+    // The film's interface is mounted with a host of its own, which names no pick, no box and no such answer: no
+    // press is ever told to it, and the rule answers null for the film before the scene is asked.
+    const film = readFileSync(new URL('../src/ui/film.ts', import.meta.url), 'utf8');
+    const host = film.slice(film.indexOf('    mountUi({'), film.indexOf('      film: FILM_WINDOW,'));
+    expect(host.length).toBeGreaterThan(100);
+    expect(host).not.toMatch(/firAt|treeBox|pick|outside/);
+    expect(film).not.toContain('firAt');
   });
 });
