@@ -34,22 +34,35 @@ export function landAsks(q: LandAsk): boolean {
 export const LAND_FAR_BALLS = 2;
 /** The line begins this far from the pointer's point, in CSS pixels, so the arrow's tip stays bare. */
 export const LAND_LINE_GAP = 5;
+/**
+ * The clear, in rem: a pointer that stands outside the ring's rim by more than this is tied to the ring by the
+ * line (ruling (1590), point 4). Nearer than this the ring is at the pointer already, and the line would be a
+ * stub: with the gap above, the shortest line drawn is this less the gap, 7 px at a rem of 16.
+ */
+export const LAND_LINE_CLEAR_REM = 0.75;
 
 export interface LandLook {
   /** The ring's box, in CSS pixels from the window's top left. */
   left: number;
   top: number;
   size: number;
-  /** The place stands more than two ball widths from the pointer. */
+  /** The place stands more than two ball widths from the pointer. Kept for the walks; the line no longer waits for it. */
   far: boolean;
-  /** The thin line from the pointer to the ring's rim, when the place is far; null when it is near. */
+  /** The thin line from the pointer to the ring's rim, when the pointer stands clear outside the ring; else null. */
   line: { x: number; y: number; length: number; turn: number } | null;
 }
 
 /**
  * The ring round the place and the line to it. The ring is the ball's own outline (its radius and a hair), smaller
  * than the ring of a chosen ball and the keys' ring, which both stand off the ball. The line runs from just off the
- * pointer to the ring's rim and is drawn only when the place is far: near, the ring is at the pointer already.
+ * pointer to the ring's rim.
+ *
+ * When the line is drawn (ruling (1590), point 4): whenever the pointer stands outside the ring's rim by more than
+ * the clear, at every view. Until then it waited for two ball widths (decision (1483), 3), which was made at the
+ * whole tree, where a ball is some 20 px wide. Near the tree a Large ball is over 230 px wide: the rooms builder's
+ * mouse stood 137 and 147 px from the ring's middle, 19 and 29 px outside its rim, with nothing to tie the two
+ * (ruling (1589), point 3.b). Every place that had a line keeps it: two ball widths lie outside the rim by more
+ * than the clear at every size the ring is drawn at (tests/ui-land-line.test.ts).
  */
 export function landLook(place: { x: number; y: number; r: number }, pointer: { x: number; y: number }, remPx: number): LandLook {
   const r = Math.max(place.r, 0.3 * remPx) + 1.5;
@@ -59,7 +72,7 @@ export function landLook(place: { x: number; y: number; r: number }, pointer: { 
   const far = d > LAND_FAR_BALLS * 2 * Math.max(place.r, 0.3 * remPx);
   const length = d - r - LAND_LINE_GAP;
   const line =
-    far && length > 0
+    d - r > LAND_LINE_CLEAR_REM * remPx && length > 0
       ? { x: pointer.x + (dx / d) * LAND_LINE_GAP, y: pointer.y + (dy / d) * LAND_LINE_GAP, length, turn: Math.atan2(dy, dx) }
       : null;
   return { left: place.x - r, top: place.y - r, size: 2 * r, far, line };
