@@ -162,8 +162,11 @@ export interface TreePool {
   setDetail(detail: number): void;
   /** How many bulbs a place reads now: four, two or none. */
   readonly reads: number;
-  /** Bytes the far light's picture holds, and how many times it was made since the tree was grown. */
-  readonly far: { bytes: number; made: number; cells: readonly [number, number, number] };
+  /**
+   * Bytes the far light's picture holds, how many times it was made since the tree was grown, and how many times
+   * the picture that stood was rescaled in place of a making (the look word `farscale`).
+   */
+  readonly far: { bytes: number; made: number; cells: readonly [number, number, number]; scaled: number };
   /** Brings colours and shown bulbs up to this frame. Costs nothing when nothing changed. */
   sync(): void;
   /**
@@ -468,6 +471,36 @@ export function tintShare(r: number, b: number): number {
   return warmth >= 1 ? 1 : Math.max(warmth, 0);
 }
 
+/**
+ * THE FAR LIGHT RESCALED (the look word `farscale`; decision (1721)). The far light is a plain sum over the lamps,
+ * each lamp's light times what the far rule holds of it at a cell. So where the lamps stand at the places the
+ * picture was made for, and every place's light now is its light then times one and the same three numbers (red,
+ * green, blue), the picture now is the picture then times those numbers: `farScaled` gives it, cell by cell, with
+ * the fourth number (how far up the strand) as it stood. Half floats in, half floats out: against a picture made
+ * whole it is off by the rounding of a half float twice at most, a part in a thousand of a cell's own value.
+ */
+export function farScaled(picture: Uint16Array, by: readonly [number, number, number]): Uint16Array {
+  const out = new Uint16Array(picture.length);
+  // A cell's value comes many times over: each half float is worked out once a channel.
+  const seen: Int32Array[] = [new Int32Array(65536).fill(-1), new Int32Array(65536).fill(-1), new Int32Array(65536).fill(-1)];
+  for (let o = 0; o < picture.length; o += 4) {
+    for (let a = 0; a < 3; a += 1) {
+      const v = picture[o + a]!;
+      let to = seen[a]![v]!;
+      if (to < 0) {
+        to = THREE.DataUtils.toHalfFloat(THREE.DataUtils.fromHalfFloat(v) * by[a]!);
+        seen[a]![v] = to;
+      }
+      out[o + a] = to;
+    }
+    out[o + 3] = picture[o + 3]!;
+  }
+  return out;
+}
+
+/** How near a place's light must be to the one ratio for the far light to be rescaled, as a share of the brightest place's light. */
+export const FAR_SCALE_WITHIN = 1e-5;
+
 function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool {
   const P = lookSettings.lights.pool;
   const FAR = farRule();
@@ -505,6 +538,13 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
   let farBytes = 8;
   let farMade = 0;
   let farCells: [number, number, number] = [1, 1, 1];
+  // The far light rescaled (the word farscale, see farScaled): the picture made whole last, with what it was made
+  // of: the places of one strand, each place's light (every strand's lamp there together), the gain, the rule
+  // and the kind (for a level that reads no lamp, or one that does). Null where the strands of that making did
+  // not stand lamp on lamp. `farIsScaled`: the picture that stands is a rescaled one, not a made one.
+  let farBase: { count: number; places: Float32Array; light: Float32Array; picture: Uint16Array; min: [number, number, number]; n: [number, number, number]; gain: number; rule: string; whole: boolean } | null = null;
+  let farIsScaled = false;
+  let farScaledTimes = 0;
   // The far light at rest (decision (361), point 7; lookSettings.lights.farRest). A strand of 800 takes the far
   // light a tenth of a second and more to make, and a hand that drags the amount passes stop after stop: made at
   // each, the page stood still at each. On a frame of the live page a change of the strands finds the far light
@@ -562,6 +602,51 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     warmFar = warm[1];
     uniforms.uBulbWarm.value.set(warm[0], warmFar * lift);
   };
+  const ruleOf = (F: FarRule): string => `${F.cell} ${F.reach} ${F.core} ${F.fade}`;
+  // Whether every strand held stands lamp on lamp with the first: the same count, the same places and shares.
+  const oneLay = (): boolean => {
+    const first = held[0];
+    if (!first) return false;
+    const count = first.source.strand.count;
+    for (const h of held) {
+      if (h.source.strand.count !== count) return false;
+      if (h === first) continue;
+      for (let i = 0; i < count * 4; i += 1) if (places[h.first * 4 + i] !== places[i]) return false;
+    }
+    return true;
+  };
+  // Each place's light with every strand's lamp there together, from the colours the far light is made with.
+  const lightByPlace = (count: number): Float32Array => {
+    const light = new Float32Array(count * 3);
+    for (const h of held) for (let i = 0; i < count * 3; i += 1) light[i] += farBuilt[h.first * 3 + i]!;
+    return light;
+  };
+  // The three numbers the picture made whole last is to be multiplied by to be the far light of the lamps that
+  // stand now (farBuilt), or null where it cannot be: a kept frame, the word off, no such picture, another gain,
+  // rule or kind, lamps at other places, or a place whose light is not its light then times the one ratio.
+  const farRatio = (gain: number): [number, number, number] | null => {
+    const B = farBase;
+    if (whole || !B || !lookOn('farscale') || B.gain !== gain || B.rule !== ruleOf(amount.far) || B.whole !== (reads === 0)) return null;
+    if (!oneLay() || held[0]!.source.strand.count !== B.count) return null;
+    for (let i = 0; i < B.count * 4; i += 1) if (places[i] !== B.places[i]) return null;
+    const now = lightByPlace(B.count);
+    const was = [0, 0, 0];
+    const is = [0, 0, 0];
+    let most = 0;
+    for (let i = 0; i < B.count * 3; i += 1) {
+      was[i % 3] += B.light[i]!;
+      is[i % 3] += now[i]!;
+      if (now[i]! > most) most = now[i]!;
+    }
+    const by: [number, number, number] = [0, 0, 0];
+    for (let a = 0; a < 3; a += 1) {
+      if (was[a]! > 0) by[a] = is[a]! / was[a]!;
+      else if (is[a]! > 0) return null;
+    }
+    const within = FAR_SCALE_WITHIN * most;
+    for (let i = 0; i < B.count * 3; i += 1) if (Math.abs(now[i]! - B.light[i]! * by[i % 3]!) > within) return null;
+    return by;
+  };
   // The far light follows the bulbs' colours: made again when it is stale or a lit bulb's hue has moved from the
   // one it was made with, and only scaled when the bulbs are brighter or dimmer than they were.
   const farFollows = (): void => {
@@ -581,7 +666,8 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
     }
     // The look word farfresh (decision (685), point 2): on a film frame or a still the far light is the frame's
     // own, made again whenever the bulbs' light was written again, and not the picture of an earlier frame scaled.
-    let again = farStale || farSum <= 0 || (whole && lookOn('farfresh'));
+    // A kept frame never shows a rescaled far light (the word farscale): there it is made whole.
+    let again = farStale || farSum <= 0 || (whole && lookOn('farfresh')) || (whole && farIsScaled);
     for (let i = 0; i < total && !again; i += 1) {
       const l = lumaOf(data[i * 8 + 4]!, data[i * 8 + 5]!, data[i * 8 + 6]!);
       if (l <= 1e-6) continue;
@@ -597,14 +683,28 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
         for (let a = 0; a < 3; a += 1) farBuilt[i * 3 + a] = l > 1e-6 ? data[i * 8 + 4 + a]! : mean[a]! / lit;
         farSum += lumaOf(farBuilt[i * 3]!, farBuilt[i * 3 + 1]!, farBuilt[i * 3 + 2]!);
       }
-      const made = farLight(places, farBuilt, total, amount.strength * P.soft * P.soft, reads === 0, amount.far);
+      const gain = amount.strength * P.soft * P.soft;
+      // The word farscale: on a frame of the live page the picture made whole last is rescaled where that is the
+      // same far light (farRatio); everywhere else, and on every kept frame, it is made whole as ever.
+      const by = farRatio(gain);
+      let made: { data: Uint16Array; min: [number, number, number]; n: [number, number, number] };
+      if (by && farBase) {
+        made = { data: farScaled(farBase.picture, by), min: farBase.min, n: farBase.n };
+        farIsScaled = true;
+        farScaledTimes += 1;
+      } else {
+        made = farLight(places, farBuilt, total, gain, reads === 0, amount.far);
+        farMade += 1;
+        farIsScaled = false;
+        const count = held[0] ? held[0].source.strand.count : 0;
+        farBase = oneLay() ? { count, places: places.slice(0, count * 4), light: lightByPlace(count), picture: made.data, min: made.min, n: made.n, gain, rule: ruleOf(amount.far), whole: reads === 0 } : null;
+      }
       uniforms.tBulbFar.value.dispose();
       uniforms.tBulbFar.value = farTexture(made.data, made.n[0], made.n[1], made.n[2]);
       uniforms.uFarMin.value.set(made.min[0], made.min[1], made.min[2]);
       uniforms.uFarInv.value.set(1 / (made.n[0] * FAR.cell), 1 / (made.n[1] * FAR.cell), 1 / (made.n[2] * FAR.cell));
       farBytes = made.data.byteLength;
       farCells = made.n;
-      farMade += 1;
       farStale = false;
       farLaid = false;
       farOf = amount;
@@ -708,7 +808,7 @@ function makePool(heightFt: number = lookSettings.lights.amount.first): TreePool
       return total > 0 ? reads : 0;
     },
     get far() {
-      return { bytes: farBytes, made: farMade, cells: farCells };
+      return { bytes: farBytes, made: farMade, cells: farCells, scaled: farScaledTimes };
     },
     add(source) {
       const h: Held = { source, first: 0, version: -1, from: NaN, to: NaN };
