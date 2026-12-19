@@ -21,7 +21,7 @@ describe('the look word lamphue: the glow\'s wash in the lamp\'s own colour', ()
     expect(LOOK_KEPT).not.toContain('lamphue');
     expect(LOOK_WITH_ALL[49]).toBe('lamphue');
     // The pin was 51; limbbark is the fifty-second (decision (1047), point 5). The lamp's own colour keeps its place, the fiftieth.
-    expect(LOOK_WITH_ALL.length).toBe(60);
+    expect(LOOK_WITH_ALL.length).toBe(61);
     expect(lookOn('lamphue')).toBe(false);
     lookFromAddress('?look=all');
     expect(lookOn('lamphue')).toBe(true);

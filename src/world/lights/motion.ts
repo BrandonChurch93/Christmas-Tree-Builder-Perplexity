@@ -12,17 +12,72 @@ import { BULB_FLOATS, type Strand } from './strand';
 /**
  * The sparkle (lookSettings.lights.sparkle): the strand low and steady, a few bulbs a step flashing to full. A
  * function of the bulb's number and the time alone. The step is counted a millionth of a step late, so a frame that
- * stands on a step's edge (every third frame at 30 a second) falls in the same step on every machine.
+ * stands on a step's edge (every third frame at 30 a second) falls in the same step on every machine. `top` is the
+ * level of a flash: 1, but for the light a flashing lamp throws under the word `sparkletwo` (thrownOf).
  */
-export function sparkleLevel(i: number, t: number): number {
+export function sparkleLevel(i: number, t: number, low: number = lookSettings.lights.sparkle.low, top = 1): number {
   const S = lookSettings.lights.sparkle;
   const at = t / S.seconds + 1e-6;
   const step = Math.floor(at);
-  if (hash01(i, 977, step) >= S.share) return S.low;
+  if (hash01(i, 977, step) >= S.share) return low;
   const gone = at - step;
-  if (gone <= S.hold) return 1;
+  if (gone <= S.hold) return top;
   const fall = Math.min(1, (gone - S.hold) / (1 - S.hold));
-  return 1 - (1 - S.low) * fall * fall * (3 - 2 * fall);
+  return top - (top - low) * fall * fall * (3 - 2 * fall);
+}
+
+/**
+ * True where the sparkle goes by its own numbers (lookSettings.lights.sparkleTwo): the motion is the sparkle and
+ * the word `sparkletwo` is on. A kept frame (`kept`: a film frame or a still, the pool's `whole`) draws the sparkle
+ * as the live page does (decision (1719), point 1): the app's own photo of a visitor's tree is such a frame, and
+ * it is to show the fir the visitor was looking at. `kept` is handed in as before and not read: no film shot
+ * draws the sparkle (src/film/looks.ts), so no film frame moves by it.
+ */
+export function sparkleApart(motion: string, kept = false): boolean {
+  void kept;
+  return motion === 'sparkle' && lookOn('sparkletwo');
+}
+
+/**
+ * How bright the lamp itself burns (its glass near and far, its socket, its glow). It is shownLevel, to the bit,
+ * but under the word `sparkletwo` on the sparkle: there a resting lamp stands at sparkleTwo.lamp.
+ */
+export function lampLevel(motion: string, i: number, along: number, t: number, kept = false): number {
+  return sparkleApart(motion, kept) ? sparkleLevel(i, t, lookSettings.lights.sparkleTwo.lamp) : shownLevel(motion, i, along, t);
+}
+
+/**
+ * What the pool takes of a strand (the lamps' light thrown on the fir and on what hangs in it). Without the trial
+ * word `sparkletwo`, or on any motion but the sparkle, it is the lamps' own colours, the very list (`own`), and
+ * nothing is made or written here. With the word on the sparkle it is a list of its own: each lamp's colour of
+ * `set` times `scale` times the sparkle's level with sparkleTwo.thrown for the resting level and sparkleTwo.flash
+ * for a flash (decision (1674), point 4); the lamp's own flash is 1.
+ * The pool tells a new list by its count of writings, so the two lists' counts are kept apart and rising.
+ */
+export function thrownOf(strand: Strand, own: () => THREE.InstancedBufferAttribute | null): { tell(motion: string, t: number, scale: number, set: readonly THREE.Color[], kept?: boolean): void; colours(): THREE.InstancedBufferAttribute | null; knee(): number } {
+  let thrown: THREE.InstancedBufferAttribute | null = null;
+  let apart = false;
+  let peak = 0;
+  const c = new THREE.Color();
+  return {
+    tell(motion, t, scale, set, kept = false) {
+      apart = sparkleApart(motion, kept);
+      const mine = own();
+      if (!apart) {
+        if (thrown && mine && mine.version <= thrown.version) mine.version = thrown.version + 1;
+        return;
+      }
+      thrown ??= new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, strand.count) * 3), 3);
+      const { thrown: low, flash } = lookSettings.lights.sparkleTwo;
+      peak = 0;
+      for (const one of set) peak = Math.max(peak, one.r, one.g, one.b);
+      peak *= scale;
+      for (let i = 0; i < strand.count; i += 1) c.copy(set[i % set.length]!).multiplyScalar(scale * sparkleLevel(i, t, low, flash)).toArray(thrown.array, i * 3);
+      thrown.version = Math.max(thrown.version, mine ? mine.version : 0) + 1;
+    },
+    colours: () => (apart && thrown ? thrown : own()),
+    knee: () => (apart ? peak * lookSettings.lights.sparkleTwo.knee : 0),
+  };
 }
 
 /** How bright bulb `i` is at time `t` (seconds) under a motion, from 0 to 1. A function of time only. */
