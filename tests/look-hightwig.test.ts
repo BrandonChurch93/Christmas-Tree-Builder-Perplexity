@@ -35,15 +35,21 @@ const renderer = {
 } as unknown as THREE.WebGLRenderer;
 
 /** A fir with the words of the word all and the two trial words as said, in a scene, at a level's ask. */
-const firWith = (clothe: boolean, twig: boolean, detail: number) => {
+const firWith = (clothe: boolean, twig: boolean, detail: number, lay: 'scene' | 'part' | 'late' = 'scene') => {
   setLook('fraser', true);
   for (const w of LOOK_WITH_ALL) setLook(w, true);
   setLook('highclothe', clothe);
   setLook('hightwig', twig);
   const built = buildTree(growTree('fraser', 7.5, config.seed));
   built.setDetail(detail);
+  // Laid into the scene itself, under a part that is in the scene (as the page lays it), or under a part that is
+  // laid into the scene after it.
   const scene = new THREE.Scene();
-  scene.add(built.group);
+  const part = new THREE.Group();
+  if (lay === 'scene') scene.add(built.group);
+  if (lay === 'part') scene.add(part);
+  if (lay !== 'scene') part.add(built.group);
+  if (lay === 'late') scene.add(new THREE.Group().add(part));
   scene.updateMatrixWorld(true);
   const whole = built.group.getObjectByName('tree limbs') as THREE.Mesh;
   const old = built.group.getObjectByName('tree limbs (old wood)') as THREE.Mesh;
@@ -115,8 +121,6 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
   it('draws the two meshes at High in a frame the loop marked, whichever of needles and limbs is drawn first', () => {
     for (const needlesFirst of [true, false]) {
       const fir = firWith(true, true, 1);
-      // The first picture tells the scene who its fir is; from the second on the frame's kind is read before it.
-      fir.picture({ rest: 'move' }, needlesFirst);
       for (const rest of ['move', 'rest', 'finest']) {
         expect(fir.picture({ rest }, needlesFirst)).toBe('two');
         // A later sample of the same frame, the marks read and taken off by the fir.
@@ -124,6 +128,40 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
       }
       fir.built.dispose();
     }
+  });
+
+  it('draws the first picture after the fir is laid into a scene like every later one (decision (1597), point 4a)', () => {
+    for (const lay of ['scene', 'part', 'late'] as const) {
+      const live = firWith(true, true, 1, lay);
+      expect(live.picture({ rest: 'move' })).toBe('two');
+      live.built.dispose();
+      const rest = firWith(true, true, 1, lay);
+      expect(rest.picture({ rest: 'finest' })).toBe('two');
+      rest.built.dispose();
+      const kept = firWith(true, true, 1, lay);
+      expect(kept.picture({ kept: true })).toBe('whole');
+      expect(kept.picture({ rest: 'move' })).toBe('two');
+      kept.built.dispose();
+    }
+  });
+
+  it('takes its teller off the scene when the fir is disposed of, and the next fir laid in tells in its place', () => {
+    const fir = firWith(true, true, 1);
+    expect(fir.picture({ rest: 'move' })).toBe('two');
+    const scene = fir.built.group.parent as THREE.Scene;
+    expect(scene.userData.treeLimbsShow).toBeDefined();
+    scene.remove(fir.built.group);
+    fir.built.dispose();
+    expect(scene.userData.treeLimbsShow).toBeUndefined();
+    const next = buildTree(growTree('fraser', 7.5, config.seed));
+    next.setDetail(1);
+    scene.add(next.group);
+    const whole = next.group.getObjectByName('tree limbs') as THREE.Mesh;
+    scene.userData.frameKept = false;
+    scene.userData.frameRest = 'move';
+    scene.onBeforeRender(renderer, scene, new THREE.PerspectiveCamera(), null as never, null as never, null as never);
+    expect(whole.visible).toBe(false);
+    next.dispose();
   });
 
   it('draws a kept frame and a frame no loop marked as without the word: the one mesh, in every picture of it', () => {
@@ -159,7 +197,6 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
 
   it('goes back to the one mesh when the level is set anew, until the next picture says the frame\'s kind', () => {
     const fir = firWith(true, true, 1);
-    fir.picture({ rest: 'move' });
     expect(fir.picture({ rest: 'move' })).toBe('two');
     fir.built.setDetail(1);
     expect(fir.drawn()).toBe('whole');

@@ -94,6 +94,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     parts.old.visible = acts;
     parts.shoot.visible = acts;
   };
+  // What the teller laid on a scene and on the fir's way into one is taken off again when the fir is disposed of.
+  let unlearn: (() => void) | null = null;
   if (parts && limbs && lookOn('hightwig')) {
     let hooked: THREE.Scene | null = null;
     const hook = (scene: THREE.Scene): void => {
@@ -116,6 +118,31 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
         own.apply(this, told);
       };
     }
+    // The scene is learned when the fir is laid into it, before any picture of it is drawn (decision (1597), point
+    // 4a): the first picture of a new fir is told its kind like every later one, so no picture shows the tubes bare
+    // and the next one painted. Where the fir is laid under a part that is in no scene yet, the scene is learned
+    // when that part is laid in. The meshes' own telling above stays, for a fir carried into a scene another way.
+    const group = standIn.group;
+    let waits: THREE.Object3D | null = null;
+    const learn = (): void => {
+      waits?.removeEventListener('added', learn);
+      waits = null;
+      let top: THREE.Object3D = group;
+      while (top.parent) top = top.parent;
+      if ((top as THREE.Scene).isScene === true) hook(top as THREE.Scene);
+      else if (top !== group) {
+        waits = top;
+        top.addEventListener('added', learn);
+      }
+    };
+    group.addEventListener('added', learn);
+    unlearn = () => {
+      group.removeEventListener('added', learn);
+      waits?.removeEventListener('added', learn);
+      waits = null;
+      if (hooked && hooked.userData.treeLimbsShow === show) delete hooked.userData.treeLimbsShow;
+      hooked = null;
+    };
   }
   return {
     group: standIn.group,
@@ -141,6 +168,7 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
       bark.setTopperFoot(foot);
     },
     dispose() {
+      unlearn?.();
       standIn.dispose();
       parts?.old.geometry.dispose();
       parts?.shoot.geometry.dispose();
