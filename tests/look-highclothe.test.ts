@@ -22,7 +22,7 @@ afterEach(() => {
 type Marks = { kept?: boolean; rest?: string };
 
 /** A fir with the words of the word all, and highclothe or not, drawn by a renderer that draws nothing. */
-const firWith = (word: boolean, detail: number, less: readonly 'lowlimb'[] = []) => {
+const firWith = (word: boolean, detail: number, less: readonly ('lowlimb' | 'lowmove')[] = []) => {
   setLook('fraser', true);
   for (const w of LOOK_WITH_ALL) setLook(w, true);
   setLook('highclothe', word);
@@ -141,10 +141,12 @@ describe('the stem clothed at High on a live page (decision (1590), point 1)', (
     expect(fir.frame({})).toEqual(own);
   });
 
+  // RESTATED for the word lowmove (decision (1748), point 3), no line looser: held with all less lowmove. What that
+  // word adds at Low's marked move is held in look-lowlimb.test.ts.
   it('leaves Medium and Low to their own words: with it and without it they hold the same', () => {
     for (const detail of [MEDIUM, LOW]) {
-      const without = firWith(false, detail).frame({ rest: 'move' });
-      const withWord = firWith(true, detail).frame({ rest: 'move' });
+      const without = firWith(false, detail, ['lowmove']).frame({ rest: 'move' });
+      const withWord = firWith(true, detail, ['lowmove']).frame({ rest: 'move' });
       expect(withWord).toEqual(without);
     }
   });

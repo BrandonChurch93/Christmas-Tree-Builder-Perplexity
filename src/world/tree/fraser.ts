@@ -1467,6 +1467,15 @@ export function lowLimbed(detail: number, fir: boolean): boolean {
 }
 
 /**
+ * Whether a frame of this kind is one lowLimbed's make stands in (lookSettings.ts, THE SAME ON A MOVE AT LOW; the
+ * word lowmove): a rest the page's loop marked, plain or finest, and with the word a move it marked. Never a kept
+ * frame. `frame` is the loop's mark as the fir reads it.
+ */
+export function lowFrame(frame: 'kept' | 'finest' | 'rest' | 'move'): boolean {
+  return frame === 'rest' || frame === 'finest' || (frame === 'move' && lookOn('lowmove'));
+}
+
+/**
  * Whether a frame is one the page's live loop marked, a move or a rest, and not a kept one. `kept` and `told` are
  * the scene's two marks as they stand (scene.userData.frameKept and frameRest: set before the render, taken off by
  * the fir as it reads them at the frame's first sample); `read` is what the fir read at that first sample, for a
@@ -2249,10 +2258,10 @@ export interface FraserTwigs {
   finest(scene: THREE.Scene, camera: THREE.Camera): boolean;
   /**
    * Whether a picture of this scene about to be drawn with this camera is the frame's own at a rest the page's
-   * loop marked (the mark `rest` or `finest`), not a kept one, at an ask lowLimbed acts at: by the scene's marks
-   * where they stand; with none, never at a frame's first sample, and at a later one by what the fir read at the
-   * first. A mirror's picture never is. For the limbs (build.ts, the word lowlimb): the fir's stems take their
-   * paint in the same pictures.
+   * loop marked (the mark `rest` or `finest`; with the word lowmove a marked move too: lowFrame), not a kept one,
+   * at an ask lowLimbed acts at: by the scene's marks where they stand; with none, never at a frame's first
+   * sample, and at a later one by what the fir read at the first. A mirror's picture never is. For the limbs
+   * (build.ts, the word lowlimb): the fir's stems take their paint in the same pictures.
    */
   lowRest(scene: THREE.Scene, camera: THREE.Camera): boolean;
   /** Where a topper's sleeve begins, in metres over the tree's foot: the twigs that begin on the trunk's line end there. Nothing: they are whole. */
@@ -3098,8 +3107,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // THE STEM CLOTHED AT HIGH ON A LIVE PAGE (the trial word highclothe): the same paint by its own numbers, in a
     // frame the page's loop marked. A kept frame and a frame no loop marked have none of it. By the level's own
     // ask: a lower level's rest in High's make is left bare as it stands, unless fraser.highClothe.lowerRest.
-    // The word lowlimb: under the near band the frame's own picture of a marked rest takes High's ask for this paint.
-    const lowRest = farCounts && own && liveFrame && farMarked && farFrame === 'rest' && lowLimbed(detail, crown);
+    // The word lowlimb: under the near band the frame's own picture of a marked rest takes High's ask for this paint;
+    // with the word lowmove a marked move does too.
+    const lowRest = farCounts && own && liveFrame && farMarked && lowFrame(farFrame) && lowLimbed(detail, crown);
     const paints = clothed ? F.nearClothe : highClothed(lowRest ? 1 : F.highClothe.lowerRest > 0 ? ask : detail, crown, farCounts && liveFrame) ? F.highClothe : null;
     shared.uStemLamp.value = paints ? paints.lamp : 1;
     const under = clothed && lookOn('nearunder');
@@ -3477,10 +3487,10 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     lowRest(scene, camera) {
       if (!farCounts || !lowLimbed(detail, crown) || camera.userData.frameOwn !== true || scene.userData.frameKept === true) return false;
       const said = restMarkOf(scene.userData.frameRest);
-      if (said !== null) return said === 'rest' || said === 'finest';
+      if (said !== null) return lowFrame(said);
       // No mark stands. The limbs are told before the fir reads (the scene's hook, then the mesh): at a frame's first
       // sample no mark is a frame no loop marked; at a later sample the fir has read the frame, and its read holds.
-      return sampleShare.value !== 0 && farMarked && farFrame === 'rest';
+      return sampleShare.value !== 0 && farMarked && lowFrame(farFrame);
     },
     setRoomLight(to) {
       fire.setRoomLight(to);

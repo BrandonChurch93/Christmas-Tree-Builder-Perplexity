@@ -94,7 +94,8 @@ export function buildTree(tree: GrownTree, light: NeedleLight = lookSettings.roo
     const ask = scene !== null && camera !== null && lookOn('restlimb') && lookSettings.fraser.highClothe.lowerRest > 0 && real.finest(scene, camera) ? 1 : asked;
     const acts = nearTwigged(ask) || (scene !== null && highTwigged(ask, real.live(scene)));
     // The word lowlimb (lookSettings.ts, THE LIMBS AND STEMS AT LOW'S REST): under the near band the frame's own
-    // picture of a marked rest takes High's ask for its limbs, as the fir's stems take High's paint there.
+    // picture of a marked rest takes High's ask for its limbs, as the fir's stems take High's paint there. With the
+    // word lowmove a marked move does too: the fir says which frames (fraser.ts, lowFrame).
     const low = !acts && scene !== null && camera !== null && lookOn('lowlimb') && real.lowRest(scene, camera) && highTwigged(1, real.live(scene));
     const two = acts || low;
     limbs.visible = !two;

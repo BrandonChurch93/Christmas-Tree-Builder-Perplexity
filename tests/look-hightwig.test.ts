@@ -210,6 +210,8 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
     }
   });
 
+  // RESTATED for the word lowmove (decision (1748), point 3), no line looser: held with all less lowmove. What that
+  // word adds at Low's marked move is held in look-lowlimb.test.ts.
   it('goes back to the one mesh when the level is set anew, until the next picture says the frame\'s kind', () => {
     const fir = firWith(true, true, 1);
     expect(fir.picture({ rest: 'move' })).toBe('two');
@@ -220,6 +222,7 @@ describe('the twig painted at High on a live page (decision (1590), point 1, ste
     expect(fir.drawn()).toBe('two');
     fir.built.setDetail(LOW);
     expect(fir.drawn()).toBe('whole');
+    setLook('lowmove', false);
     expect(fir.picture({ rest: 'move' })).toBe('whole');
     fir.built.dispose();
   });

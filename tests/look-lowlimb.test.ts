@@ -1,16 +1,20 @@
-// The limbs and stems at Low's rest (decision (1744), point 6; lookSettings.ts, the word lowlimb). MEASURED Dec 19 in
-// a software browser at a phone's size: at Low the stems and the limb's tubes under the shoots stood red-brown at
-// rest, for Low's ask lies under the near band and under High's. With the word, the frame's own picture of a rest
-// the page's loop marked takes High's ask for its limbs (build.ts) and High's paint for its stems (fraser.ts). Held
-// here: the word a word of the word all; with it Low's marked rest alone changes, in both drawings together; a kept
-// frame, a move, a frame no loop marked, a mirror's picture, Medium and High are as without it; and no triangle more.
+// The limbs and stems at Low's rest and on its move (decisions (1744), point 6, and (1748), points 2 to 4;
+// lookSettings.ts, the words lowlimb and lowmove). MEASURED Dec 19 in a software browser at a phone's size: at Low the
+// stems and the limb's tubes under the shoots stood red-brown, for Low's ask lies under the near band and under
+// High's. With lowlimb, the frame's own picture of a rest the page's loop marked takes High's ask for its limbs
+// (build.ts) and High's paint for its stems (fraser.ts); with lowmove a marked move takes the same, so no colour
+// changes at a touch and a desk page at Low, which rests marked move, is served. Held here: both words of the word
+// all; neither, the rest alone and both told apart; a kept frame, a frame no loop marked, a mirror's picture, Medium
+// and High as without the words; and no triangle more.
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import config from '../config/showcase.json';
 import { LOOK_KEPT, LOOK_TRIALS, LOOK_WITH_ALL, lookAsked, lookFromAddress, lookLeftOut, lookOn, lookSettings, setLook } from '../src/core/lookSettings';
 import { sampleShare } from '../src/core/samplePattern';
+import { phoneMark, restWay } from '../src/app/rest';
+import { loadConfig } from '../src/core/config';
 import { buildTree } from '../src/world/tree/build';
-import { lowLimbed } from '../src/world/tree/fraser';
+import { lowFrame, lowLimbed } from '../src/world/tree/fraser';
 import { growTree } from '../src/world/tree/grow';
 
 const F = lookSettings.fraser;
@@ -24,7 +28,7 @@ afterEach(() => {
 });
 
 type Marks = { kept?: boolean; rest?: string };
-type Less = 'highclothe' | 'hightwig' | 'restlimb';
+type Less = 'highclothe' | 'hightwig' | 'restlimb' | 'lowmove';
 /** One picture: the limbs' drawing, the stems' wood colours and lamp share, and the triangles asked of the card. */
 type Seen = { limbs: 'whole' | 'two' | 'both' | 'none'; wood: string; lamp: number; triangles: number };
 
@@ -107,9 +111,11 @@ const firWith = (word: boolean | null, detail: number, less: readonly Less[] = [
 };
 
 /** Frames of every kind in a row, each with two later samples. */
-const ROW: readonly Marks[] = [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { rest: 'move' }, { kept: true }, { kept: true, rest: 'rest' }, {}, { rest: 'rest' }, { kept: true, rest: 'finest' }, { rest: 'rest' }, {}, { rest: 'move' }];
-/** The frames of the row the word is for: a rest the page's loop marked, plain or finest, and not a kept one. */
+const ROW: readonly Marks[] = [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { rest: 'move' }, { kept: true }, { kept: true, rest: 'rest' }, {}, { rest: 'rest' }, { kept: true, rest: 'finest' }, { rest: 'rest' }, {}, { rest: 'move' }, { kept: true, rest: 'move' }, { rest: 'move' }, {}];
+/** The frames of the row lowlimb is for: a rest the page's loop marked, plain or finest, and not a kept one. */
 const RESTS = ROW.map((m) => m.kept !== true && (m.rest === 'rest' || m.rest === 'finest'));
+/** The frames lowmove adds: a move the page's loop marked, and not a kept one. */
+const MOVES = ROW.map((m) => m.kept !== true && m.rest === 'move');
 const row = (word: boolean | null, detail: number, needlesFirst: boolean, less: readonly Less[] = []): Seen[] => {
   const fir = firWith(word, detail, less);
   const out: Seen[] = [];
@@ -118,8 +124,9 @@ const row = (word: boolean | null, detail: number, needlesFirst: boolean, less: 
   return out;
 };
 const frameOf = (seen: readonly Seen[], i: number): Seen[] => seen.slice(3 * i, 3 * i + 3);
+const look = (seen: Seen): { limbs: string; wood: string; lamp: number } => ({ limbs: seen.limbs, wood: seen.wood, lamp: seen.lamp });
 
-/** High's own drawing of a rest its loop marked: the paint and the limbs the word hands down. */
+/** High's own drawing of a rest its loop marked: the paint and the limbs the words hand down. */
 const highRest = (less: readonly Less[] = []): Seen => {
   const fir = firWith(null, 1, less);
   const seen = fir.picture({ rest: 'rest' });
@@ -133,25 +140,35 @@ const bare = (detail: number): Seen => {
   fir.built.dispose();
   return seen;
 };
+const painted = (high: Seen): { limbs: string; wood: string; lamp: number } => ({ limbs: 'two', wood: high.wood, lamp: high.lamp });
+const asBare = (low: Seen): { limbs: string; wood: string; lamp: number } => ({ limbs: 'whole', wood: low.wood, lamp: 1 });
 
-describe('the limbs and stems at Low\'s rest stand behind the word lowlimb (decision (1744), point 6)', () => {
-  it('is a trial word, off from the start, not kept, and a word of the word all; all less the word takes it off', () => {
-    expect(LOOK_TRIALS).toContain('lowlimb');
-    expect(LOOK_KEPT).not.toContain('lowlimb');
-    expect(LOOK_WITH_ALL).toContain('lowlimb');
-    expect(lookOn('lowlimb')).toBe(false);
-    expect(lookAsked(['all'])).toContain('lowlimb');
-    expect(lookLeftOut(['all', '-lowlimb'])).toEqual(['lowlimb']);
-    lookFromAddress('?look=all');
-    expect(lookOn('lowlimb')).toBe(true);
-    lookFromAddress('?look=all,-lowlimb');
-    expect(lookOn('lowlimb')).toBe(false);
+describe('the limbs and stems at Low stand behind the words lowlimb and lowmove (decisions (1744), point 6, and (1748), point 3)', () => {
+  it('are trial words, off from the start, not kept, and words of the word all; all less a word takes that one off', () => {
+    for (const word of ['lowlimb', 'lowmove'] as const) {
+      expect(LOOK_TRIALS).toContain(word);
+      expect(LOOK_KEPT).not.toContain(word);
+      expect(LOOK_WITH_ALL).toContain(word);
+      expect(lookOn(word)).toBe(false);
+      expect(lookAsked(['all'])).toContain(word);
+      expect(lookLeftOut(['all', `-${word}`])).toEqual([word]);
+      lookFromAddress('?look=all');
+      expect(lookOn(word)).toBe(true);
+      lookFromAddress(`?look=all,-${word}`);
+      expect(lookOn(word)).toBe(false);
+      expect(lookOn(word === 'lowlimb' ? 'lowmove' : 'lowlimb')).toBe(true);
+      for (const w of LOOK_TRIALS) setLook(w, false);
+    }
   });
 
-  it('acts on the fir alone, with the word, at an ask under the near band: Low, and neither Medium nor High', () => {
+  it('act on the fir alone, at an ask under the near band: Low, and neither Medium nor High; a move only with lowmove, a kept frame never', () => {
     expect(LOW).toBeLessThan(F.nearClothe.fromDetail);
     expect(MEDIUM).toBeGreaterThanOrEqual(F.nearClothe.fromDetail);
     expect(lowLimbed(LOW, true)).toBe(false);
+    expect([lowFrame('rest'), lowFrame('finest'), lowFrame('move'), lowFrame('kept')]).toEqual([true, true, false, false]);
+    setLook('lowmove', true);
+    expect(lowLimbed(LOW, true)).toBe(false);
+    expect([lowFrame('rest'), lowFrame('finest'), lowFrame('move'), lowFrame('kept')]).toEqual([true, true, true, false]);
     setLook('lowlimb', true);
     expect(lowLimbed(LOW, true)).toBe(true);
     expect(lowLimbed(LOW, false)).toBe(false);
@@ -160,9 +177,10 @@ describe('the limbs and stems at Low\'s rest stand behind the word lowlimb (deci
     expect(lowLimbed(1, true)).toBe(false);
   });
 
-  // THE ROW THAT PINS IT. Under the word all alone, no word named, Low's marked rest is drawn with the two meshes
-  // and with High's paint on the stems, in every sample of it; every other frame is the picture of all less the word.
-  it('under the word all alone draws Low\'s marked rest with the two meshes and High\'s paint, and every other frame as all less the word', () => {
+  // THE ROW THAT PINS BOTH WORDS. Under the word all alone, no word named, Low's marked rest AND its marked move are
+  // drawn with the two meshes and with High's paint on the stems, in every sample; every other frame (a kept one,
+  // one no loop marked) is the picture of all less lowlimb.
+  it('under the word all alone draws Low\'s marked rest and its marked move with the two meshes and High\'s paint, and every other frame as all less lowlimb', () => {
     const high = highRest();
     const low = bare(LOW);
     expect(high.limbs).toBe('two');
@@ -171,81 +189,112 @@ describe('the limbs and stems at Low\'s rest stand behind the word lowlimb (deci
     expect(low.lamp).toBe(1);
     expect(high.wood).not.toBe(low.wood);
     expect(RESTS.filter((r) => r)).toHaveLength(4);
+    expect(MOVES.filter((r) => r)).toHaveLength(4);
     for (const needlesFirst of [true, false]) {
       const all = row(null, LOW, needlesFirst);
       const less = row(false, LOW, needlesFirst);
       expect(all).toEqual(row(true, LOW, needlesFirst));
       ROW.forEach((_m, i) => {
-        if (!RESTS[i]) return expect(frameOf(all, i)).toEqual(frameOf(less, i));
-        for (const seen of frameOf(all, i)) {
-          expect(seen.limbs).toBe('two');
-          expect(seen.wood).toBe(high.wood);
-          expect(seen.lamp).toBe(high.lamp);
-        }
+        if (!RESTS[i] && !MOVES[i]) {
+          expect(frameOf(all, i)).toEqual(frameOf(less, i));
+          for (const seen of frameOf(all, i)) expect(look(seen)).toEqual(asBare(low));
+        } else for (const seen of frameOf(all, i)) expect(look(seen)).toEqual(painted(high));
       });
     }
   });
 
-  it('with the word off draws Low\'s plain rest as today: the one mesh and the bare stems, in every sample', () => {
+  // THE ROW THAT PINS THE REST ALONE (the first commit's state, 6a6def7d): all less lowmove.
+  it('with all less lowmove draws Low\'s marked rest so and leaves its move bare, as every kept frame and every frame no loop marked', () => {
+    const high = highRest();
+    const low = bare(LOW);
+    for (const needlesFirst of [true, false]) {
+      const rest = row(null, LOW, needlesFirst, ['lowmove']);
+      ROW.forEach((_m, i) => {
+        for (const seen of frameOf(rest, i)) expect(look(seen)).toEqual(RESTS[i] ? painted(high) : asBare(low));
+      });
+    }
+  });
+
+  it('lowmove without lowlimb does nothing: neither word and lowmove alone are one picture, frame for frame', () => {
+    for (const needlesFirst of [true, false]) expect(row(false, LOW, needlesFirst)).toEqual(row(false, LOW, needlesFirst, ['lowmove']));
+  });
+
+  it('with lowlimb off draws Low\'s plain rest and its move as today: the one mesh and the bare stems, in every sample', () => {
     const low = bare(LOW);
     for (const needlesFirst of [true, false]) {
       const less = row(false, LOW, needlesFirst);
       ROW.forEach((m, i) => {
         if (m.rest === 'finest' && m.kept !== true) return;
-        for (const seen of frameOf(less, i)) expect({ limbs: seen.limbs, wood: seen.wood, lamp: seen.lamp }).toEqual({ limbs: 'whole', wood: low.wood, lamp: 1 });
+        for (const seen of frameOf(less, i)) expect(look(seen)).toEqual(asBare(low));
       });
     }
   });
 
-  it('with the word leaves a move, a kept frame and a frame no loop marked bare, whatever stood before them', () => {
+  // A DESK PAGE AT LOW (decision (1748), point 4). It rests as it moves: every frame of it, moving or still, is
+  // marked move (src/app/rest.ts, restWay), whether the address names the level or not. A touch page's frame is
+  // marked rest or move (phoneMark). With both words every such frame is served, from the first on.
+  it('serves a desk page at Low whole: its only mark is move, and a run of moves is painted in every frame from the first', () => {
+    const levels = loadConfig().levels;
+    for (const named of [false, true]) for (const sharp of [false, true]) expect(restWay(levels, { level: 'low', sharp }, { named, sharp: true, devicePixelRatio: 2 }).map((m) => m.mark)).toEqual(['move']);
+    for (const asked of [1, 2, 4]) for (const resting of [false, true]) expect(['rest', 'move']).toContain(phoneMark(asked, resting, LOW));
+    const high = highRest();
     const low = bare(LOW);
-    const all = row(true, LOW, true);
-    ROW.forEach((_m, i) => {
-      if (RESTS[i]) return;
-      for (const seen of frameOf(all, i)) expect({ limbs: seen.limbs, wood: seen.wood, lamp: seen.lamp }).toEqual({ limbs: 'whole', wood: low.wood, lamp: 1 });
-    });
+    const desk = firWith(null, LOW);
+    for (let i = 0; i < 6; i += 1) expect(look(desk.picture({ rest: 'move' }, i % 2 === 0))).toEqual(painted(high));
+    desk.built.dispose();
+    const restOnly = firWith(null, LOW, ['lowmove']);
+    for (let i = 0; i < 6; i += 1) expect(look(restOnly.picture({ rest: 'move' }, i % 2 === 0))).toEqual(asBare(low));
+    restOnly.built.dispose();
+    // A touch page: move, rest, move. No frame of it changes colour with both words.
+    const touch = firWith(null, LOW);
+    for (const rest of ['move', 'rest', 'rest', 'move', 'move', 'rest']) expect(look(touch.picture({ rest }))).toEqual(painted(high));
+    touch.built.dispose();
   });
 
-  it('with the word draws no triangle more or less: the two meshes hold the whole mesh\'s, and the fir is asked the same', () => {
+  it('draw no triangle more or less: the two meshes hold the whole mesh\'s, and the fir is asked the same in every frame', () => {
     const fir = firWith(true, LOW);
     expect(fir.limbTriangles.whole).toBeGreaterThan(0);
     expect(fir.limbTriangles.old + fir.limbTriangles.shoot).toBe(fir.limbTriangles.whole);
     fir.built.dispose();
     for (const needlesFirst of [true, false]) {
-      const on = row(true, LOW, needlesFirst, ['restlimb']);
+      const both = row(true, LOW, needlesFirst, ['restlimb']);
+      const rest = row(true, LOW, needlesFirst, ['restlimb', 'lowmove']);
       const off = row(false, LOW, needlesFirst, ['restlimb']);
-      expect(on.map((s) => s.triangles)).toEqual(off.map((s) => s.triangles));
-      expect(on.every((s) => s.triangles > 0)).toBe(true);
-      expect(on.some((s, i) => s.limbs !== off[i]!.limbs)).toBe(true);
+      expect(both.map((s) => s.triangles)).toEqual(off.map((s) => s.triangles));
+      expect(rest.map((s) => s.triangles)).toEqual(off.map((s) => s.triangles));
+      expect(both.every((s) => s.triangles > 0)).toBe(true);
+      expect(both.filter((s, i) => s.limbs !== off[i]!.limbs)).toHaveLength(24);
+      expect(rest.filter((s, i) => s.limbs !== off[i]!.limbs)).toHaveLength(12);
     }
   });
 
-  it('with the word leaves Medium and High as without it, picture for picture', () => {
-    for (const detail of [MEDIUM, 1]) for (const needlesFirst of [true, false]) expect(row(true, detail, needlesFirst)).toEqual(row(false, detail, needlesFirst));
+  it('leave Medium and High as without them, picture for picture', () => {
+    for (const detail of [MEDIUM, 1]) for (const needlesFirst of [true, false]) expect(row(true, detail, needlesFirst)).toEqual(row(false, detail, needlesFirst, ['lowmove']));
   });
 
-  it('with the word leaves a mirror\'s picture of the marked rest to the level\'s ask, limbs and stems', () => {
+  it('leave a mirror\'s picture of a marked rest and of a marked move to the level\'s ask, limbs and stems', () => {
     const low = bare(LOW);
     const high = highRest();
-    const fir = firWith(true, LOW);
-    const is = (seen: Seen, want: Seen | 'bare'): void => expect({ limbs: seen.limbs, wood: seen.wood, lamp: seen.lamp }).toEqual(want === 'bare' ? { limbs: 'whole', wood: low.wood, lamp: 1 } : { limbs: 'two', wood: want.wood, lamp: want.lamp });
-    is(fir.picture({ rest: 'rest' }, true, 'mirror'), 'bare');
-    is(fir.picture({ rest: 'rest' }, true, 'own'), high);
-    is(fir.picture(null, true, 'mirror'), 'bare');
-    is(fir.picture(null, true, 'own'), high);
-    is(fir.picture(null, false, 'mirror'), 'bare');
-    is(fir.picture(null, false, 'own'), high);
-    fir.built.dispose();
+    for (const rest of ['rest', 'move']) {
+      const fir = firWith(true, LOW);
+      expect(look(fir.picture({ rest }, true, 'mirror'))).toEqual(asBare(low));
+      expect(look(fir.picture({ rest }, true, 'own'))).toEqual(painted(high));
+      expect(look(fir.picture(null, true, 'mirror'))).toEqual(asBare(low));
+      expect(look(fir.picture(null, true, 'own'))).toEqual(painted(high));
+      expect(look(fir.picture(null, false, 'mirror'))).toEqual(asBare(low));
+      expect(look(fir.picture(null, false, 'own'))).toEqual(painted(high));
+      fir.built.dispose();
+    }
   });
 
-  it('with the word gives only what High\'s ask gives: nothing without highclothe, and without hightwig the paint and the one mesh', () => {
+  it('give only what High\'s ask gives: nothing without highclothe, and without hightwig the paint and the one mesh', () => {
     const low = bare(LOW);
-    for (const seen of row(true, LOW, true, ['highclothe'])) expect({ limbs: seen.limbs, wood: seen.wood, lamp: seen.lamp }).toEqual({ limbs: 'whole', wood: low.wood, lamp: 1 });
+    for (const seen of row(true, LOW, true, ['highclothe'])) expect(look(seen)).toEqual(asBare(low));
     const high = highRest(['hightwig']);
     expect(high.limbs).toBe('whole');
     const seen = row(true, LOW, true, ['hightwig']);
     ROW.forEach((_m, i) => {
-      for (const s of frameOf(seen, i)) expect({ limbs: s.limbs, wood: s.wood }).toEqual(RESTS[i] ? { limbs: 'whole', wood: high.wood } : { limbs: 'whole', wood: low.wood });
+      for (const s of frameOf(seen, i)) expect({ limbs: s.limbs, wood: s.wood }).toEqual(RESTS[i] || MOVES[i] ? { limbs: 'whole', wood: high.wood } : { limbs: 'whole', wood: low.wood });
     });
   });
 });
