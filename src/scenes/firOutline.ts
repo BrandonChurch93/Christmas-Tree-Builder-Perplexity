@@ -227,7 +227,7 @@ export function firOver(tree: GrownTree, turn: number, camera: Lens, size: Size,
     if (!seen) {
       // The whole picture, as without `near`; with it, every point within that far of the picture.
       const dx = Math.max(-at.x, 0, at.x - size.width), dy = Math.max(-at.y, 0, at.y - size.height);
-      return within > 0 ? Math.hypot(dx, dy) <= within : dx === 0 && dy === 0;
+      return within > 0 ? dx * dx + dy * dy <= within * within : dx === 0 && dy === 0;
     }
     let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
     for (let k = 0; k < seen.length; k += 3) {

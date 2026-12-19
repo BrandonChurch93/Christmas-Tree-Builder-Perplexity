@@ -297,6 +297,32 @@ describe('the outline of the fir: a point of the window over the fir, and not me
     }, 300_000);
   }
 
+  it('a band behind the lens: the whole picture without a reach, every point within the reach of the picture with one', () => {
+    // A camera written here that stands inside the crown: boughs reach behind it.
+    const tree = treeOf('fraser', 7.5, config.seed);
+    const camera: Lens = { position: [0, 1.2, 0.2], target: [0, 1.2, -1], fov: 30, shift: [0, 0] };
+    const win = { width: 1280, height: 720 };
+    const whole = firShapes(tree, 0, camera, win).filter((s) => s.length === 8 && s[0] === 0 && s[1] === 0 && s[2] === win.width && s[5] === win.height);
+    expect(whole.length).toBeGreaterThan(0);
+    const ask = (x: number, y: number, near?: number): boolean => firOver(tree, 0, camera, win, { x, y }, undefined, near);
+    // Without a reach, and with one of 0: the picture and nothing past its edge.
+    for (const near of [undefined, 0]) {
+      expect(ask(0, 0, near)).toBe(true);
+      expect(ask(win.width, win.height, near)).toBe(true);
+      expect(ask(-0.5, 5, near)).toBe(false);
+      expect(ask(5, win.height + 0.5, near)).toBe(false);
+    }
+    // With 44: past an edge by 43 true, by 45 false; past a corner the reach is measured to the corner.
+    expect(ask(-43, 5, 44)).toBe(true);
+    expect(ask(-45, 5, 44)).toBe(false);
+    expect(ask(win.width + 43, 5, 44)).toBe(true);
+    expect(ask(5, -45, 44)).toBe(false);
+    expect(ask(-31, -31, 44)).toBe(true);
+    expect(ask(-32, -32, 44)).toBe(false);
+    expect(ask(win.width + 26.3, win.height + 35.1, 44)).toBe(true);
+    expect(ask(win.width + 26.5, win.height + 35.3, 44)).toBe(false);
+  }, 60_000);
+
   // (1738): the press beside the fir. firAt(at, reach) answers whether the fir lies within `reach` CSS pixels of the
   // point. Each outline grows by a round of 12 corners that holds the reach, so it holds every point within the reach
   // of the outline as it is without, and none farther than the reach over the cosine of 15 degrees.
