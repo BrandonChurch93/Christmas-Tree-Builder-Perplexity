@@ -39,18 +39,18 @@ import {
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
 import { icon } from './icons';
-import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, rememberGesture, staysArmed, teachNext } from './first';
+import { armedWordAt, barAway, barPress, barRests, type BarDown, firstWords, gesturedBefore, hangWord, hintShows, justHung, mayCarry, mouseOver, nameShows, noBranchWords, rememberGesture, staysArmed, teachNext } from './first';
 import { LANDSCAPE_MIN_ASPECT, LIST_FIT_PX, familyAlone, freeArea, hintMiddle, layoutLabel, listAtEnd, moreBelow, pickLayout, type FreeArea, type Layout } from './layout';
 import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
-import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
+import { RAIL_PAD_REM, RAIL_STEP_REM, keepSheet, railAim, railEdges, railPeek, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, nameMid, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, lineOverName, markerPlace, namePlace, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -94,6 +94,14 @@ export interface UiHost {
   placeDrawn?(at: number, would?: { family: string; size: string; design?: string | null; finish?: string }): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
+  /**
+   * Row 173 of kit/REQUESTS.md: whether the FREE hang point `at` lies outside the part of the window the interface
+   * leaves free, or is not shown in the window at all: the question a tap asks (row 170), answered by the scene. False
+   * for a taken place, and where no box is told (a frame of the film, photo mode, no window). With the ball that
+   * `would` hang it asks that ball's drawn middle, as the tap does. The keys' marker stands on no place it calls
+   * outside (seenPoints), and the keys' hang passes over every such place (ctx.out, src/ui/actions.ts).
+   */
+  outside?(at: number, would?: { family: string; size: string; design?: string | null; finish?: string }): boolean;
   /**
    * The box of the whole tree in the window, in CSS pixels: topper tip, crown, base and gifts, as the camera sees them
    * at the frame drawn last. Null when the scene cannot say; the look's name in photo mode then goes by an estimate.
@@ -216,7 +224,8 @@ export function showCannotDraw(doc: Document = document): void {
 export function mountUi(host: UiHost): Ui {
   const { config, store } = host;
   const cat = config.catalogue;
-  const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed };
+  // Row 173, ruling (1693): the hang asks the scene whether a place lies outside the free part of the window.
+  const ctx: Ctx = { cat, defaults: config.defaults, seed: config.seed, out: (place, would) => host.outside?.(place, would) ?? false };
   // The preloader stands in index.html from the first paint (stoodHtml, src/ui/loader.ts). The interface is built
   // round those very nodes: no second preloader is made, and nothing of it moves or is drawn again. The film has no
   // preloader, and a page without the standing one makes its own as before.
@@ -456,6 +465,10 @@ export function mountUi(host: UiHost): Ui {
         placeAbove();
         handFree();
         railShow();
+        // The list's fade too: while the page loads the panel is not drawn (ui.css, display none), so the fade
+        // reckoned at the first drawing read a list with no box and stayed off until the first scroll. MEASURED at
+        // 844 by 390 by finger (hold jA, 4c4ed88b): 305 of 586 px of the list shown and no fade at its foot.
+        moreNow();
       }) : null;
   // The row under the fold follows the list's end whenever a row of the list, or the list's own window, changes its
   // box (decision (1553), 2). MEASURED at 390 by 844 by finger under reduced motion (hold pA, 15118607): the fit's
@@ -800,7 +813,17 @@ export function mountUi(host: UiHost): Ui {
   }
   // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
   let railFor = '';
+  // A phone on its side: where the row would end at a step's edge, its steps are given the width at which the first
+  // hidden one shows by half (sheet.ts, railPeek; ruling (1694), 2). Where every step stands whole, and in every
+  // other layout, the row is as the style sheet draws it. Never in the film.
+  function railWide(): void {
+    const px = layout.low && !host.film ? railPeek(rail.clientWidth, RAIL_PAD_REM * layout.remPx, RAIL_STEP_REM * layout.remPx, $$('button[data-a="step"]', rail).length) : null;
+    rail.classList.toggle('peek', px !== null);
+    if (px === null) rail.style.removeProperty('--rail-step');
+    else rail.style.setProperty('--rail-step', `${px.toFixed(2)}px`);
+  }
   function railShow(): void {
+    railWide();
     if (layout.layout === 'sheet' || layout.low) {
       const on = rail.querySelector<HTMLElement>('button.on');
       const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;
@@ -921,9 +944,15 @@ export function mountUi(host: UiHost): Ui {
     tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
     // While Move or Copy is armed the name gives way on the page: the armed word takes its place (below).
     tag.style.visibility = nameShows(armed !== null, !!host.film) ? '' : 'hidden';
-    // Ruling (1651), 2: a visitor's name is kept whole in the room of the word by the ring, clear of the panel
-    // (./marker.ts, nameMid). The film's name stays under its ornament, where it always was: no film frame changes.
-    if (!host.film) tag.style.left = `${nameMid(p.x, nameWide(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), rem)}px`;
+    // Rulings (1651), 2 and (1656), 4: a visitor's name is kept whole in the room of the word by the ring, across and
+    // down, by the word's own rule for the name's size (./marker.ts, namePlace): clear of the panel, beside a corner
+    // control in its row, over the bar's place where the window's foot leaves it no room. The film's name stays under
+    // its ornament, where it always was: no film frame changes.
+    const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes());
+    if (nameAt !== null) {
+      tag.style.left = `${nameAt.x}px`;
+      tag.style.top = `${nameAt.top}px`;
+    }
     // Decision (1423), 5: where the ring is drawn the word of an armed Move or Copy stands under it, in the name's
     // place and clear of the ring, and the hint gives way to it. Never in the film, and not while the keys hold the hint.
     const says = armedWordAt(armed !== null, true, keysOn(), !!host.film) === 'ring' ? armedWords() : null;
@@ -952,6 +981,13 @@ export function mountUi(host: UiHost): Ui {
       const low = layout.layout === 'sheet' ? teachFoot(p.x, p.y, r, rem, wordSize, room, controlBoxes()) : null;
       word.style.left = `${(low ?? at).x}px`;
       word.style.top = `${(low ?? at).top}px`;
+      // Ruling (1656), 3: the name stands nearest its ball; where the name and the line both stand over it, the line
+      // stands over the name, never on it (./marker.ts, lineOverName). A sheet draws no name, and the film no line.
+      const up = low === null && nameAt !== null ? lineOverName(p.x, p.y, rem, at, wordSize, nameAt, room, controlBoxes()) : null;
+      if (up !== null) {
+        word.style.left = `${up.x}px`;
+        word.style.top = `${up.top}px`;
+      }
     } else if (says === null) wordAway();
     else {
       const word = $('.mk-word');
@@ -1006,20 +1042,20 @@ export function mountUi(host: UiHost): Ui {
     return { left: wordRoomLeft(left, panel && panel.width > 0 && panel.left <= left ? panel.right : null), top: 0, right: free.right * w.width, bottom: barRoom().bottom };
   }
 
-  // The chosen ornament's name: which name at which size of the rem and in which layout, and its width, read once
+  // The chosen ornament's name: which name at which size of the rem and in which layout, and its size, read once
   // for each; and the room it is kept in, read again only when the window, the layout or what the page shows has
   // changed, not on every frame (as controlBoxes below).
   let nameFor = '';
-  let nameWidth = 0;
+  let nameBox = { width: 0, height: 0 };
   let nameRoomFor = '';
   let nameRoomBox: ControlBox = { left: 0, top: 0, right: 0, bottom: 0 };
-  function nameWide(tag: HTMLElement, name: string): number {
+  function nameSize(tag: HTMLElement, name: string): { width: number; height: number } {
     const key = `${name}|${layout.remPx}|${layout.layout}`;
     if (nameFor !== key) {
       nameFor = key;
-      nameWidth = tag.offsetWidth;
+      nameBox = { width: tag.offsetWidth, height: tag.offsetHeight };
     }
-    return nameWidth;
+    return nameBox;
   }
   function nameRoom(): ControlBox {
     // The panel's edge is in it by all that moves or hides the panel: the window, the layout, the rem, what the page shows.
@@ -1075,6 +1111,10 @@ export function mountUi(host: UiHost): Ui {
       if (armed) armed = null;
       else if (view.selected !== null) host.changeView({ selected: null });
       drawBars();
+      // Row 174 (ruling (1680), point 4 (c)): on the fir, with nothing to let go, the press that met no branch is
+      // answered at the toast's place. The tap stays a half of a double tap, as before: it did nothing.
+      const none = noBranchWords({ film: !!host.film, step: view.step, held: did, box: host.treeBox?.() ?? null, x, y, pointer: lastPointer }, copy.added);
+      if (none !== null) say(none);
       return did;
     }
     // A pointer on the tree ends the stepping by keys: the marker goes.
@@ -1168,6 +1208,8 @@ export function mountUi(host: UiHost): Ui {
         continue;
       }
       gap = 0;
+      // Row 173: a free place under the panel or the sheet is no place for the marker; a hung ball there stays one.
+      if (host.outside?.(at)) continue;
       out.push({ at, x: p.x, y: p.y });
     }
     return out;

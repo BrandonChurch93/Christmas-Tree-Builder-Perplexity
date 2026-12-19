@@ -242,6 +242,12 @@ export const copy = {
      * src/scenes/landing.ts, roomLeft). Nothing need come off: another branch, or another side of the tree, has it.
      */
     noneHere: 'No free spot here. Try another branch, or turn the tree.',
+    /**
+     * A press on the fir that met no branch at all (row 174, ruling (1680), point 4 (c); src/ui/first.ts,
+     * noBranchWords). By mouse the white ring shows where a click will hang; a finger has no ring before its tap.
+     */
+    noBranch: 'No branch right here. Move until the white ring shows, then click.',
+    noBranchTouch: 'No branch right here. Tap a little to one side.',
     startOverTitle: 'Start over',
     startOverBody: 'This clears your tree. Undo brings it back.',
     startOverConfirm: 'Start over',

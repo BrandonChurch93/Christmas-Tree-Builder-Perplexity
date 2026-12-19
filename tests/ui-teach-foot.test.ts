@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { teachNext } from '../src/ui/first';
-import { footRow, markerPlace, nameMid, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
+import { BAR_GAP_REM, CLEAR_REM, footRow, lineOverName, markerPlace, nameMid, namePlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
 
 const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
 const draw = mount.slice(mount.indexOf('  function drawMarker(): void {'), mount.indexOf('  function armedWords(): string | null {'));
@@ -205,17 +205,171 @@ describe('the name of a chosen ornament beside a panel', () => {
     // The place every name is given first, the film's as the visitor's: the ornament's middle.
     const plain = 'tag.style.left = `${p.x}px`;';
     expect(draw.split(plain).length).toBe(2);
-    // The one call of the rule, and it is not made in the film.
-    const cure = 'if (!host.film) tag.style.left = `${nameMid(p.x, nameWide(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), rem)}px`;';
+    const plainTop = 'tag.style.top = `${where.tagY}px`;';
+    expect(draw.split(plainTop).length).toBe(2);
+    // The one call of the rule (ruling (1656), 4: namePlace, where nameMid was called), and it is not made in the film.
+    const cure = 'const nameAt = host.film ? null : namePlace(p.x, p.y, r, rem, where, barSize, nameSize(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), controlBoxes());';
     expect(draw.split(cure).length).toBe(2);
-    expect(draw.split('nameMid(').length).toBe(2);
+    expect(draw.split('namePlace(').length).toBe(2);
+    expect(mount).not.toContain('nameMid(');
     expect(draw.indexOf(cure)).toBeGreaterThan(draw.indexOf(plain));
-    // No other row of the page sets the name's place across.
+    expect(draw.indexOf(cure)).toBeGreaterThan(draw.indexOf(plainTop));
+    // Only under that call's answer, which the film never has, is the name's place set again.
+    const moved = draw.slice(draw.indexOf(cure) + cure.length).trimStart();
+    expect(moved.startsWith('if (nameAt !== null) {\n      tag.style.left = `${nameAt.x}px`;\n      tag.style.top = `${nameAt.top}px`;\n    }')).toBe(true);
+    // No other row of the page sets the name's place, across or down.
     expect(mount.split('tag.style.left').length).toBe(3);
+    expect(mount.split('tag.style.top').length).toBe(3);
     // The room is the word's own, read again only when the window, the layout, the rem or what the page shows changes.
     expect(mount).toContain('nameRoomBox = wordRoom();');
     expect(mount).toContain('const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${layout.remPx}|${app.dataset.state}|${app.dataset.ui}|${app.dataset.held}|${aboveAt}`;');
-    // The name's width is read once for a name, a rem and a layout, not on every frame.
+    // The name's size is read once for a name, a rem and a layout, not on every frame.
     expect(mount).toContain('const key = `${name}|${layout.remPx}|${layout.layout}`;');
+    expect(mount).toContain('nameBox = { width: tag.offsetWidth, height: tag.offsetHeight };');
+  });
+});
+
+// Ruling (1656), 3 and 4. A phone held on its side, 844 by 390, by touch, the view nearer (2.0x), as measured on
+// c1292e05: the panel ends at 329; the counts stand at 343 to 472.03 by 335.75 to 376 and the zoom buttons at 653.66 to
+// 830 by 328.5 to 376; the name ("Mercury Red, mirror finish") is 167.27 by 24.02 px and the line 278.2 by 24.02 px.
+// The ball chosen low at the right is DRAWN at 641.56, 348.52 with a ring of 13.26 px (the page's own number for it
+// is 641.56, 350.57). Its name stood at 557.91 to 725.18 by 369.48 to 393.50: 3.50 px under the window's foot and
+// 71.52 px across the zoom buttons. The bar's height, 48 px, is reckoned from where the line stood, not measured.
+describe('the name of a chosen ornament, whole across and down', () => {
+  const rem14 = 14;
+  const edge = WORD_EDGE_REM * rem14;
+  const NAME = { width: 167.27, height: 24.02 };
+  const LINE = { width: 278.2, height: 24.02 };
+  const BAR14 = { height: 48 };
+  const room14: Box = { left: wordRoomLeft(228, 329), top: 0, right: 844, bottom: 390 };
+  const counts: Box = { left: 343, top: 335.75, right: 472.03, bottom: 376 };
+  const zoomRow: Box = { left: 653.66, top: 328.5, right: 830, bottom: 376 };
+  const corner: Box[] = [
+    { left: 475.66, top: 14, right: 574.41, bottom: 61.5 },
+    { left: 583.16, top: 14, right: 678.5, bottom: 61.5 },
+    { left: 687.25, top: 14, right: 830, bottom: 61.5 },
+    counts,
+    zoomRow,
+    { left: 602.69, top: 61.25, right: 732.44, bottom: 89.25 },
+    { left: 741.19, top: 61.25, right: 830, bottom: 89.25 },
+    { left: 711.52, top: 94.5, right: 830, bottom: 108.14 },
+  ];
+  // The bar over the ball and the name under it, as the page places them where no control is in the bar's way.
+  const placeOf = (x: number, y: number, r: number) => ({ under: false, barX: x, barY: y - r - BAR_GAP_REM * rem14, tagY: y + r + TAG_GAP_REM * rem14 });
+  const box = (at: { x: number; top: number }, size: { width: number; height: number }): Box => ({ left: at.x - size.width / 2, top: at.top, right: at.x + size.width / 2, bottom: at.top + size.height });
+  const whole = (b: Box): boolean => b.left >= room14.left + edge - 1e-9 && b.right <= room14.right - edge + 1e-9 && b.top >= room14.top + edge - 1e-9 && b.bottom <= room14.bottom - edge + 1e-9;
+  const low = { x: 641.56, y: 348.52, r: 13.26 };
+  const lineAsBefore = (b: { x: number; y: number; r: number }, drop: number) => wordPlace(b.x, b.y, b.r, rem14, { ...placeOf(b.x, b.y, b.r), tagY: placeOf(b.x, b.y, b.r).tagY + drop }, BAR14, LINE, room14, corner);
+  const drop = NAME.height + CLEAR_REM * rem14;
+
+  it('the measured case: it stood under the window\'s foot and across the zoom buttons; it stands whole over the bar\'s place', () => {
+    const place = placeOf(low.x, low.y, low.r);
+    // As it stood on c1292e05: its head at the marker's place, its middle the ball's.
+    const was = box({ x: nameMid(low.x, NAME.width, room14, rem14), top: place.tagY }, NAME);
+    expect(was.top).toBeCloseTo(369.48, 2);
+    expect(was.bottom - room14.bottom).toBeCloseTo(3.5, 1);
+    expect(was.right - zoomRow.left).toBeCloseTo(71.53, 1);
+    expect(meets(was, zoomRow)).toBe(true);
+    const at = namePlace(low.x, low.y, low.r, rem14, place, BAR14, NAME, room14, corner);
+    // Over the bar's place, by the name's gap; its middle still the ball's.
+    expect(at.over).toBe(true);
+    expect(at.x).toBe(low.x);
+    expect(at.top).toBeCloseTo(place.barY - BAR14.height - TAG_GAP_REM * rem14 - NAME.height, 9);
+    expect(at.top).toBeCloseTo(244.34, 2);
+    const is = box(at, NAME);
+    expect(whole(is)).toBe(true);
+    for (const c of corner) expect(meets(is, c)).toBe(false);
+    expect(is.left).toBeGreaterThan(329);
+  });
+
+  it('is where it was, to the pixel, where its place under the ball holds it whole and no control stands in its row', () => {
+    // The first ball of the same sitting, drawn at 398.27, 282.52 with a ring of 10.67 px: beside the panel as on c1292e05.
+    const [x, y, r] = [398.27, 282.52, 10.67];
+    const at = namePlace(x, y, r, rem14, placeOf(x, y, r), BAR14, NAME, room14, corner);
+    expect(at).toEqual({ x: nameMid(x, NAME.width, room14, rem14), top: placeOf(x, y, r).tagY, height: NAME.height, over: false });
+    expect(at.x - NAME.width / 2).toBeCloseTo(329 + edge, 6);
+    // A ball in the middle of the picture: dead under it.
+    expect(namePlace(560, 200, 12, rem14, placeOf(560, 200, 12), BAR14, NAME, room14, corner)).toEqual({ x: 560, top: placeOf(560, 200, 12).tagY, height: NAME.height, over: false });
+  });
+
+  it('stands beside a corner control that is in its row, and over the bar\'s place where two leave it too little', () => {
+    // A ball over the counts, its name's row across them: the name goes right of the counts, whole, clear of both.
+    const [x, y, r] = [470, 300, 13.26];
+    const place = placeOf(x, y, r);
+    expect(meets(box({ x, top: place.tagY }, NAME), counts)).toBe(true);
+    const at = namePlace(x, y, r, rem14, place, BAR14, NAME, room14, corner);
+    expect(at.over).toBe(false);
+    expect(at.top).toBe(place.tagY);
+    expect(at.x - NAME.width / 2).toBeCloseTo(counts.right + edge, 6);
+    for (const c of corner) expect(meets(box(at, NAME), c)).toBe(false);
+    // A name 16 px longer has no room between the counts and the zoom buttons: over the bar's place, the ball's middle.
+    const longer = { width: NAME.width + 16, height: NAME.height };
+    const up = namePlace(x, y, r, rem14, place, BAR14, longer, room14, corner);
+    expect(up.over).toBe(true);
+    expect(up.x).toBe(x);
+    expect(up.top).toBeCloseTo(place.barY - BAR14.height - TAG_GAP_REM * rem14 - longer.height, 9);
+    for (const c of corner) expect(meets(box(up, longer), c)).toBe(false);
+  });
+
+  it('stays under its ornament where the room is too narrow for it or it has no size (a sheet draws no name)', () => {
+    const place = placeOf(340, 200, 12);
+    const narrow: Box = { left: 329, top: 0, right: 329 + NAME.width + 2 * edge - 1, bottom: 390 };
+    expect(namePlace(340, 200, 12, rem14, place, BAR14, NAME, narrow, corner)).toEqual({ x: 340, top: place.tagY, height: NAME.height, over: false });
+    expect(namePlace(340, 200, 12, rem14, place, BAR14, { width: 0, height: 0 }, room14, corner)).toEqual({ x: 340, top: place.tagY, height: 0, over: false });
+    expect(namePlace(340, 200, 12, rem14, place, BAR14, { width: Number.NaN, height: 24 }, room14, corner)).toEqual({ x: 340, top: place.tagY, height: 0, over: false });
+  });
+
+  it('the order of (1656), 3: the name nearest its ball; where both stand over it, the line over the name, never on it', () => {
+    const place = placeOf(low.x, low.y, low.r);
+    const name = namePlace(low.x, low.y, low.r, rem14, place, BAR14, NAME, room14, corner);
+    // The line by its own rule goes over the bar's place too: the very place the name now has.
+    const line = lineAsBefore(low, drop);
+    expect(line.top).toBeCloseTo(name.top, 9);
+    expect(meets(box(line, LINE), box(name, NAME))).toBe(true);
+    const up = lineOverName(low.x, low.y, rem14, line, LINE, name, room14, corner)!;
+    expect(up).not.toBeNull();
+    const nameBox = box(name, NAME);
+    const lineBox = box(up, LINE);
+    expect(meets(lineBox, nameBox)).toBe(false);
+    // The line over the name, the name over the bar's place, the bar's place over the ball.
+    expect(lineBox.bottom).toBeLessThan(nameBox.top);
+    expect(nameBox.bottom).toBeLessThan(place.barY - BAR14.height);
+    // The same gap as under the ball, where the line stands under the name.
+    expect(nameBox.top - lineBox.bottom).toBeCloseTo(CLEAR_REM * rem14, 9);
+    const mid = { x: 560, y: 200, r: 12 };
+    const under = namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner);
+    const lineUnder = lineAsBefore(mid, drop);
+    expect(lineUnder.top - (under.top + NAME.height)).toBeCloseTo(CLEAR_REM * rem14, 9);
+    // Both whole in the window, clear of the panel and of every corner control.
+    for (const b of [nameBox, lineBox]) {
+      expect(whole(b)).toBe(true);
+      expect(b.left).toBeGreaterThan(329);
+      for (const c of corner) expect(meets(b, c)).toBe(false);
+    }
+  });
+
+  it('the line keeps its own place where the name is under the ball, or the line is', () => {
+    // Both under the ball: no word of this rule.
+    const mid = { x: 560, y: 200, r: 12 };
+    const under = namePlace(mid.x, mid.y, mid.r, rem14, placeOf(mid.x, mid.y, mid.r), BAR14, NAME, room14, corner);
+    expect(lineOverName(mid.x, mid.y, rem14, lineAsBefore(mid, drop), LINE, under, room14, corner)).toBeNull();
+    // The name under the ball and the line over the bar's place (the first ball of the measured sitting): as before.
+    const first = { x: 398.27, y: 282.52, r: 10.67 };
+    const name = namePlace(first.x, first.y, first.r, rem14, placeOf(first.x, first.y, first.r), BAR14, NAME, room14, corner);
+    const line = lineAsBefore(first, drop);
+    expect(name.over).toBe(false);
+    expect(line.top).toBeLessThan(first.y);
+    expect(line.top).toBeCloseTo(180.93, 1);
+    expect(lineOverName(first.x, first.y, rem14, line, LINE, name, room14, corner)).toBeNull();
+    // The name over and the line under: the line is not moved.
+    expect(lineOverName(low.x, low.y, rem14, { x: low.x, top: low.y + 40 }, LINE, { x: low.x, top: 244.34, height: NAME.height, over: true }, room14, corner)).toBeNull();
+  });
+
+  it('the page asks it once, under the line\'s own rows, never on a sheet\'s foot row and never in the film', () => {
+    const ask = 'const up = low === null && nameAt !== null ? lineOverName(p.x, p.y, rem, at, wordSize, nameAt, room, controlBoxes()) : null;';
+    expect(draw.split(ask).length).toBe(2);
+    expect(draw.split('lineOverName(').length).toBe(2);
+    expect(draw.indexOf(ask)).toBeGreaterThan(draw.indexOf('word.style.top = `${(low ?? at).top}px`;'));
+    expect(draw.slice(draw.indexOf(ask) + ask.length).trimStart().startsWith('if (up !== null) {\n        word.style.left = `${up.x}px`;\n        word.style.top = `${up.top}px`;\n      }')).toBe(true);
   });
 });

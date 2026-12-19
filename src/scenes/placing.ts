@@ -17,7 +17,7 @@ import { dealOn } from '../world/ornaments/ornamentSettings';
 import { ornamentSpace, type OrnamentSpace } from '../world/ornaments/standin';
 import { lensClear } from './seenLens';
 import { buriedAt, seenRule } from './seenPlace';
-import { takeTap } from './seenTap';
+import { takeTap, type OutAsk } from './seenTap';
 import type { laidAsked } from '../world/trim/beadRest';
 import { garlandNearOf } from '../world/trim/build';
 import { baseSwept, giftsSwept, type BaseProfile, type GarlandPiece, type Gift } from '../world/trim/standin';
@@ -165,22 +165,30 @@ export function inTheWay(tree: GrownTree, around: Around, cat: Catalogue, o: Pic
   return onWire(tree, around.strand, cat, o) || onTrunk(tree, cat, o) || onTrim(tree, around, cat, o);
 }
 
-/** True when the ornament can hang where it says: on the tree, on a free hang point, clear of the wire, touching nothing. `skip` is a hang point to leave out (the ornament being moved). */
-export function fitsAt(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], o: Ornament, skip = -1): boolean {
+/**
+ * True when the ornament can hang where it says: on the tree, on a free hang point, clear of the wire, touching nothing. `skip` is a hang point to leave out (the ornament being moved).
+ * `rooms` (row 171) is a list the caller begins empty and hands to every ask against the same tree and ornaments: the
+ * room of each hung ball is kept there by its number when first read, and read once instead of at every place.
+ */
+export function fitsAt(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], o: Ornament, skip = -1, rooms?: OrnamentSpace[]): boolean {
   if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) return false;
   if (inTheWay(tree, around, cat, o)) return false;
   const space = spaceOf(tree, o, cat);
-  for (const other of ornaments) {
+  for (let k = 0; k < ornaments.length; k += 1) {
+    const other = ornaments[k]!;
     if (other.at === skip) continue;
     if (other.at === o.at) return false;
     if (other.at < 0 || other.at >= tree.hangCount) continue;
-    if (touching(space, spaceOf(tree, other, cat))) return false;
+    if (touching(space, rooms ? (rooms[k] ??= spaceOf(tree, other, cat)) : spaceOf(tree, other, cat))) return false;
   }
   return true;
 }
 
-/** The hang point nearest in space to `at` where this kind of ornament fits, or -1 when it fits nowhere. */
-export function nearestFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1): number {
+/** The ball a kind would hang, as the tap's question of the box names it (rows 170 and 173). */
+const wouldOf = (kind: Kind, cat: Catalogue): Parameters<OutAsk>[1] => ({ family: familyOf(kind.design, cat), size: kind.size, design: kind.design, finish: kind.finish });
+
+/** The hang point nearest in space to `at` where this kind of ornament fits, or -1 when it fits nowhere. With `out` (row 173) a place it calls outside is passed over. */
+export function nearestFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, out?: OutAsk): number {
   if (tree.hangCount === 0) return -1;
   const from = hangPoint(tree, Math.min(Math.max(0, Math.round(at)), tree.hangCount - 1));
   const order: { i: number; d: number }[] = [];
@@ -189,7 +197,7 @@ export function nearestFit(tree: GrownTree, around: Around, cat: Catalogue, orna
     order.push({ i, d: exact.hypot(p.x - from.x, p.y - from.y, p.z - from.z) });
   }
   order.sort((a, b) => a.d - b.d || a.i - b.i);
-  for (const { i } of order) if (fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) return i;
+  for (const { i } of order) if (fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip) && !out?.(i, wouldOf(kind, cat))) return i;
   return -1;
 }
 
@@ -527,12 +535,14 @@ export const OWN_BALL = 1;
  * nothing rather than a ball on the far side (the lead's decision (1495), point 5). For a landing that follows no
  * tap the rule of the shoots above answers.
  */
-export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true): number {
+export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, ornaments: readonly Ornament[], at: number, kind: Kind, skip = -1, keep = true, out?: OutAsk): number {
   const rule = seenRule(cat);
   const size = cat.ornamentSizes.indexOf(kind.size);
-  if (!rule || !tree.hangBefore || tree.hangCount === 0 || size < 0 || (size + 1) * 2 > HANG_BEFORE_FLOATS) return nearestFit(tree, around, cat, ornaments, at, kind, skip);
+  if (!rule || !tree.hangBefore || tree.hangCount === 0 || size < 0 || (size + 1) * 2 > HANG_BEFORE_FLOATS) return nearestFit(tree, around, cat, ornaments, at, kind, skip, out);
   const picked = Math.min(Math.max(0, Math.round(at)), tree.hangCount - 1);
-  if (keep && fitsAt(tree, around, cat, ornaments, { ...kind, at: picked }, skip)) return picked;
+  // Row 171: the rooms of the hung balls, read once for this ask.
+  const rooms: OrnamentSpace[] = [];
+  if (keep && fitsAt(tree, around, cat, ornaments, { ...kind, at: picked }, skip, rooms)) return picked;
   // The tap of the pick this landing follows, if it follows one: taken here, so it is used once.
   const tap = rule.lensClear !== undefined ? takeTap(tree, picked) : null;
   const from = hangPoint(tree, picked);
@@ -563,7 +573,7 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
     };
     let best = -1, bestClear = -1;
     for (const { i } of shown) {
-      if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
+      if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip, rooms)) continue;
       if (covered(i)) continue;
       // Row 170: a place where the ball's drawn middle would lie outside the part of the window the interface
       // leaves free is passed over, for the mark and for the hang alike (both ask here).
@@ -585,7 +595,9 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
   let first = -1;
   for (const { i, d } of order) {
     if (first >= 0 && d > rule.withinM) break;
-    if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
+    if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip, rooms)) continue;
+    // Row 173: a hang that follows no tap (the keys) passes over a place outside the part of the window left free.
+    if (out?.(i, wouldOf(kind, cat))) continue;
     if (first < 0) first = i;
     if (d <= rule.withinM && !buriedAt(tree, i, size, rule)) return i;
   }
@@ -596,10 +608,13 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
  * Hangs one ornament on the picked hang point `at` where it fits there, else on the visitor's place for it near `at`
  * (nearestSeenFit). With `seen` the picked place earns no privilege: a ball picked onto a buried place goes to an
  * open one within the rule's distance. A hang says it; an edit, which hangs a ball again on its own place, does not.
+ * `out` (row 173) is the question of the box for a hang that follows no tap (the keys): a place it calls outside the
+ * part of the window left free is passed over, and where no other takes the ball nothing is hung. A hang that
+ * follows a tap asks its tap and does not read it. Left out: none is outside, as before.
  */
-export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind, seen = false): Placed {
+export function placeOrnament(design: Design, tree: GrownTree, around: Around, cat: Catalogue, at: number, kind: Kind, seen = false, out?: OutAsk): Placed {
   if (design.ornaments.length >= cat.ornamentMax) return { design, at: -1 };
-  const to = nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, !seen);
+  const to = nearestSeenFit(tree, around, cat, design.ornaments, at, kind, -1, !seen, out);
   return to < 0 ? { design, at: -1 } : { design: hangOrnament(design, { ...kind, at: to }, cat), at: to };
 }
 

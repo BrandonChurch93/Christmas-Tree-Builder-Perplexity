@@ -510,6 +510,10 @@ svg.tints{position:absolute;width:0;height:0;pointer-events:none}
 [data-low] #rail.more-l{-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 3rem),rgba(0,0,0,.15));mask-image:linear-gradient(270deg,#000 calc(100% - 3rem),rgba(0,0,0,.15))}
 [data-low] #rail.more-l.more-r{-webkit-mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 3rem,#000 calc(100% - 3rem),rgba(0,0,0,.15));mask-image:linear-gradient(90deg,rgba(0,0,0,.15),#000 3rem,#000 calc(100% - 3rem),rgba(0,0,0,.15))}
 [data-low] #rail button{flex:none;width:4.4rem;height:100%}
+/* Ruling (1694), 2: where the row would end at a step's edge, so that nothing tells of the step that waits, the page
+   gives the steps a width at which the first hidden one shows by half (src/ui/sheet.ts, railPeek). Never in the film:
+   data-low is not set there. */
+[data-low] #rail.peek button{width:var(--rail-step,4.4rem)}
 [data-low] #rail button.on{background:none;color:var(--gold-hi)}
 [data-low] #rail button.on::before{left:50%;right:auto;top:auto;bottom:0;width:2.25rem;margin-left:-1.125rem;height:2px;border-radius:2px 2px 0 0}
 [data-low] #rail .sp{display:none}

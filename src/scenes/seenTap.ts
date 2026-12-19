@@ -38,6 +38,12 @@ export interface KeptTap {
   readonly lens: readonly [number, number, number];
 }
 
+/**
+ * Row 173: the tap's question of a place outside the part of the window left free, for a hang that follows no tap
+ * (the keys): the scene's `outside` (src/scenes/scene.ts) answers it, and the rule passes such a place over.
+ */
+export type OutAsk = NonNullable<KeptTap['out']>;
+
 let kept: KeptTap | null = null;
 
 /** Keeps the tap of the pick just made, until a hang takes it or this turn ends. */

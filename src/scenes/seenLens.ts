@@ -49,6 +49,8 @@ const STEP = 0.04;
  * step's cell holds the piece when each piece fills every cell within its radius + WIDEST + STEP / 2 of it.
  */
 const ROUND = WIDEST + STEP / 2 + 1e-6;
+/** Row 171. The hair the cheap bound keeps beyond a piece's half length and radius, in metres: far above what the arithmetic can lose, far below any piece. */
+const BOUND_HAIR = 1e-9;
 
 interface Laid {
   pieces: Float64Array;
@@ -65,6 +67,10 @@ interface Laid {
   /** The lens the kept answers are for, and for each place and size the lines clear, or -1 while not read. */
   ex: number; ey: number; ez: number;
   clear: Int8Array;
+  /** Row 171. For each piece its middle, and its half length and radius and a hair (BOUND_HAIR) in one number. */
+  mids: Float64Array;
+  /** Row 171. For each gathered piece of a reading: from the ball's middle to the piece's, the part across the way to the lens; and that number squared. */
+  across: Float64Array;
 }
 
 const laid = new WeakMap<GrownTree, Laid>();
@@ -121,10 +127,17 @@ function lay(tree: GrownTree): Laid {
   // The second pass moved each start to its cell's end: one cell back is its start again.
   for (let c = starts.length - 1; c > 0; c -= 1) starts[c] = starts[c - 1]!;
   starts[0] = 0;
+  const mids = new Float64Array(count * 4);
+  for (let i = 0; i < count; i += 1) {
+    const o = i * PIECE, q = i * 4;
+    mids[q] = (pieces[o]! + pieces[o + 3]!) / 2; mids[q + 1] = (pieces[o + 1]! + pieces[o + 4]!) / 2; mids[q + 2] = (pieces[o + 2]! + pieces[o + 5]!) / 2;
+    mids[q + 3] = exact.hypot(pieces[o + 3]! - pieces[o]!, pieces[o + 4]! - pieces[o + 1]!, pieces[o + 5]! - pieces[o + 2]!) / 2 + pieces[o + 6]! + BOUND_HAIR;
+  }
   const l: Laid = {
     pieces, count, x0, y0, z0, nx, ny, nz, starts, items,
     stamp: new Int32Array(count), tick: 0, near: new Int32Array(Math.max(1, count)),
     ex: NaN, ey: NaN, ez: NaN, clear: new Int8Array(tree.hangCount * WIDTHS.length).fill(-1),
+    mids, across: new Float64Array(Math.max(1, count) * 4),
   };
   laid.set(tree, l);
   return l;
@@ -197,7 +210,7 @@ export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens,
   const vx = dy * uz, vy = dz * ux - dx * uz, vz = -dy * ux;
   // The pieces along the ball's middle line, a cell at each step.
   let n = 0;
-  const { pieces, near } = l;
+  const { pieces, near, mids, across } = l;
   if (all) {
     for (let i = 0; i < l.count; i += 1) near[n++] = i;
   } else {
@@ -219,14 +232,30 @@ export function lensClear(tree: GrownTree, at: number, size: number, lens: Lens,
       if (t >= end) break;
     }
   }
+  // Row 171, the cheap bound. Every line runs the way to the lens, so how far a piece's middle stands from a line is
+  // read across that way alone: farther than the piece's half length and its radius, the piece cannot reach the line
+  // and the dear test is not asked. The answer is the same count; the slow way (`all`) asks every piece as before.
+  if (!all) {
+    for (let k = 0; k < n; k += 1) {
+      const q = near[k]! * 4, o = k * 4;
+      const wx = mids[q]! - cx, wy = mids[q + 1]! - cy, wz = mids[q + 2]! - cz, along = wx * dx + wy * dy + wz * dz;
+      across[o] = wx - along * dx; across[o + 1] = wy - along * dy; across[o + 2] = wz - along * dz;
+      across[o + 3] = mids[q + 3]! * mids[q + 3]!;
+    }
+  }
   let clear = 0;
   for (const [share, co, si] of SPOTS) {
-    const x = cx + share * r * (co * ux + si * vx), y = cy + share * r * (si * vy), z = cz + share * r * (co * uz + si * vz);
+    const ox = share * r * (co * ux + si * vx), oy = share * r * (si * vy), oz = share * r * (co * uz + si * vz);
+    const x = cx + ox, y = cy + oy, z = cz + oz;
     const skin = r * Math.sqrt(Math.max(0, 1 - share * share));
     const sx = x + dx * end, sy = y + dy * end, sz = z + dz * end;
     const fx = x + dx * skin, fy = y + dy * skin, fz = z + dz * skin;
     let covered = false;
     for (let k = 0; k < n; k += 1) {
+      if (!all) {
+        const a = k * 4, ex = across[a]! - ox, ey = across[a + 1]! - oy, ez = across[a + 2]! - oz;
+        if (ex * ex + ey * ey + ez * ez > across[a + 3]!) continue;
+      }
       const o = near[k]! * PIECE, pr = pieces[o + 6]!;
       if (betweenSq(sx, sy, sz, fx, fy, fz, pieces[o]!, pieces[o + 1]!, pieces[o + 2]!, pieces[o + 3]!, pieces[o + 4]!, pieces[o + 5]!) < pr * pr) { covered = true; break; }
     }
