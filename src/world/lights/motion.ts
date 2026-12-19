@@ -14,15 +14,56 @@ import { BULB_FLOATS, type Strand } from './strand';
  * function of the bulb's number and the time alone. The step is counted a millionth of a step late, so a frame that
  * stands on a step's edge (every third frame at 30 a second) falls in the same step on every machine.
  */
-export function sparkleLevel(i: number, t: number): number {
+export function sparkleLevel(i: number, t: number, low: number = lookSettings.lights.sparkle.low): number {
   const S = lookSettings.lights.sparkle;
   const at = t / S.seconds + 1e-6;
   const step = Math.floor(at);
-  if (hash01(i, 977, step) >= S.share) return S.low;
+  if (hash01(i, 977, step) >= S.share) return low;
   const gone = at - step;
   if (gone <= S.hold) return 1;
   const fall = Math.min(1, (gone - S.hold) / (1 - S.hold));
-  return 1 - (1 - S.low) * fall * fall * (3 - 2 * fall);
+  return 1 - (1 - low) * fall * fall * (3 - 2 * fall);
+}
+
+/** True where the sparkle goes by two numbers: the motion is the sparkle and the trial word `sparkletwo` is on. */
+export function sparkleApart(motion: string): boolean {
+  return motion === 'sparkle' && lookOn('sparkletwo');
+}
+
+/**
+ * How bright the lamp itself burns (its glass near and far, its socket, its glow). It is shownLevel, to the bit,
+ * but under the trial word `sparkletwo` on the sparkle: there a resting lamp stands at sparkleTwo.lamp.
+ */
+export function lampLevel(motion: string, i: number, along: number, t: number): number {
+  return sparkleApart(motion) ? sparkleLevel(i, t, lookSettings.lights.sparkleTwo.lamp) : shownLevel(motion, i, along, t);
+}
+
+/**
+ * What the pool takes of a strand (the lamps' light thrown on the fir and on what hangs in it). Without the trial
+ * word `sparkletwo`, or on any motion but the sparkle, it is the lamps' own colours, the very list (`own`), and
+ * nothing is made or written here. With the word on the sparkle it is a list of its own: each lamp's colour of
+ * `set` times `scale` times the sparkle's level with sparkleTwo.thrown for the resting level; a flash is 1 in both.
+ * The pool tells a new list by its count of writings, so the two lists' counts are kept apart and rising.
+ */
+export function thrownOf(strand: Strand, own: () => THREE.InstancedBufferAttribute | null): { tell(motion: string, t: number, scale: number, set: readonly THREE.Color[]): void; colours(): THREE.InstancedBufferAttribute | null } {
+  let thrown: THREE.InstancedBufferAttribute | null = null;
+  let apart = false;
+  const c = new THREE.Color();
+  return {
+    tell(motion, t, scale, set) {
+      apart = sparkleApart(motion);
+      const mine = own();
+      if (!apart) {
+        if (thrown && mine && mine.version <= thrown.version) mine.version = thrown.version + 1;
+        return;
+      }
+      thrown ??= new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, strand.count) * 3), 3);
+      const low = lookSettings.lights.sparkleTwo.thrown;
+      for (let i = 0; i < strand.count; i += 1) c.copy(set[i % set.length]!).multiplyScalar(scale * sparkleLevel(i, t, low)).toArray(thrown.array, i * 3);
+      thrown.version = Math.max(thrown.version, mine ? mine.version : 0) + 1;
+    },
+    colours: () => (apart && thrown ? thrown : own()),
+  };
 }
 
 /** How bright bulb `i` is at time `t` (seconds) under a motion, from 0 to 1. A function of time only. */
