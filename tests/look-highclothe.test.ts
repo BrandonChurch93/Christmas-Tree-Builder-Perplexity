@@ -146,4 +146,35 @@ describe('the stem clothed at High on a live page (decision (1590), point 1)', (
       expect(withWord).toEqual(without);
     }
   });
+
+  it('leaves every frame of Medium and of Low as it is, the rest in High\'s make too (decision (1597), point 4e)', () => {
+    expect(F.highClothe.lowerRest).toBe(0);
+    for (const detail of [MEDIUM, LOW]) {
+      for (const marks of [{ rest: 'move' }, { rest: 'rest' }, { rest: 'finest' }, { kept: true }, {}]) {
+        const without = firWith(false, detail).frame(marks);
+        const withWord = firWith(true, detail).frame(marks);
+        expect(withWord).toEqual(without);
+      }
+    }
+  });
+
+  it('paints a lower level\'s rest in High\'s make only where lowerRest says so, and no other frame of that level', () => {
+    const held = F.highClothe.lowerRest;
+    try {
+      (F.highClothe as { lowerRest: number }).lowerRest = 1;
+      const high = firWith(true, 1).frame({ rest: 'finest' });
+      // The word is read as each frame is drawn: the fir without it is drawn through before the fir with it is made.
+      const others = [{ rest: 'move' }, { rest: 'rest' }, { kept: true }, {}];
+      const without = firWith(false, MEDIUM);
+      const bare = without.frame({ rest: 'finest' });
+      const asItIs = others.map((marks) => without.frame(marks));
+      const withWord = firWith(true, MEDIUM);
+      const painted = withWord.frame({ rest: 'finest' });
+      expect(painted.wood).not.toBe(bare.wood);
+      expect(painted).toEqual(high);
+      others.forEach((marks, k) => expect(withWord.frame(marks)).toEqual(asItIs[k]));
+    } finally {
+      (F.highClothe as { lowerRest: number }).lowerRest = held;
+    }
+  });
 });

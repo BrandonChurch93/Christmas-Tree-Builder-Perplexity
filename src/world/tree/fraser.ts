@@ -3057,8 +3057,9 @@ export function buildTwigs(twigs: Float32Array, depthOf: (x: number, y: number, 
     // where the word acts, and are the make's own again where it does not. Given only where that changes.
     const clothed = nearClothed(ask, crown);
     // THE STEM CLOTHED AT HIGH ON A LIVE PAGE (the trial word highclothe): the same paint by its own numbers, in a
-    // frame the page's loop marked. A kept frame and a frame no loop marked have none of it.
-    const paints = clothed ? F.nearClothe : highClothed(ask, crown, farCounts && liveFrame) ? F.highClothe : null;
+    // frame the page's loop marked. A kept frame and a frame no loop marked have none of it. By the level's own
+    // ask: a lower level's rest in High's make is left bare as it stands, unless fraser.highClothe.lowerRest.
+    const paints = clothed ? F.nearClothe : highClothed(F.highClothe.lowerRest > 0 ? ask : detail, crown, farCounts && liveFrame) ? F.highClothe : null;
     shared.uStemLamp.value = paints ? paints.lamp : 1;
     const under = clothed && lookOn('nearunder');
     const woodBy = paints ? `${paints.paint},${paints.shade}` : '';

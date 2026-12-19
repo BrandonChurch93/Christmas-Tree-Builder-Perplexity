@@ -227,9 +227,10 @@ export const LOOK_KEPT: readonly LookPart[] = ['seen', 'face', 'glow'];
  * THE STEM CLOTHED AT HIGH ON A LIVE PAGE (decision (1590), point 1; a TRIAL, the word `highclothe`, off and
  * outside the word all). Drawn Dec 18 at High at the nearest view of a picture 1440 by 900: 720 near shoots stood
  * with their red-brown stems bare among the needles, 13 to 14 dots in 100 red-brown in two boxes of fir, since the
- * paint above is shut to Medium for the film's sake. With the word, at an ask of fraser.needleFromDetail or over
- * (High, and a rest sorted by High's ask), on the fir alone, a frame that the page's live loop has marked (a move
- * or a rest) paints the stem as nearclothe does, by numbers of its own (fraser.highClothe), and the stem takes no
+ * paint above is shut to Medium for the film's sake. With the word, at a level's own ask of
+ * fraser.needleFromDetail or over (High; a lower level's rest that is sorted by High's ask is left as it is, see
+ * fraser.highClothe.lowerRest), on the fir alone, a frame that the page's live loop has marked (a move or a rest)
+ * paints the stem as nearclothe does, by numbers of its own (fraser.highClothe), and the stem takes no
  * near light of a lamp. A KEPT frame (a film frame, a pin, a capture's still) and a frame no loop marked are drawn
  * as without the word, to the dot: the capture page marks none. No triangle, no draw and no row of a shader more.
  * ?look=all,highclothe.
@@ -2673,8 +2674,12 @@ export const lookSettings = {
     /**
      * THE STEM CLOTHED AT HIGH ON A LIVE PAGE (above; the trial word `highclothe`). `paint`, `shade` and `lamp` as
      * in nearClothe, for the frames that word paints. Its own numbers, so that High may be ruled apart from Medium.
+     * `lowerRest` (decision (1597), point 4e): a desk page that moves at Medium rests in High's make (the mark
+     * `finest`), and that rest's stems stand bare today, since nearclothe is shut at High's ask. 0: the word leaves
+     * that rest as it is, so no picture of a level under High changes by it. 1: that rest is painted too. 0 until
+     * the pair is ruled.
      */
-    highClothe: { paint: 1, shade: 0.5, lamp: 0 },
+    highClothe: { paint: 1, shade: 0.5, lamp: 0, lowerRest: 0 },
     /**
      * THE TWIG PAINTED (above; the trial word `neartwig`). `paint`: how far the two bark colours of a limb tube
      * that a shoot lies along go toward the needle's green, 0 not at all, 1 wholly. `shade`: that green as a share
