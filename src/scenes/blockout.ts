@@ -39,7 +39,7 @@ import { FLASH_COLOUR, OWN_PICTURE_FACES } from '../film/looks';
 import shotsFile from '../../cut/shots.json';
 import { buildSceneStand, standShown, type SceneStand } from './stand';
 import { bareStandShown, buildBareStand } from './bareStand';
-import { keepDrawn, pickAt, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
+import { pickAt, pictureDrawn, placeDrawn, placeOf, seatsOf, tapOf, type HangSeat, type PointedOrnament, type Sight, type WouldHang } from './pointing';
 import { lensLaid, lensLay } from './seenLens';
 import { seenRule } from './seenPlace';
 import { keepTap } from './seenTap';
@@ -1111,9 +1111,6 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       );
       hung = list;
       hungOn = treeKey;
-      // Row 169 ((1598), 2): on the page the drawn middles of what hangs are found here, where the tree is dressed, so
-      // that a change pays for what changed and no pointer pays for the tree. A frame of the film asks for none.
-      if (!filmFrame) keepDrawn(tree, list.map(pointed));
       waitForBalls(ornaments.part?.firstDrawn ?? null);
     }
     // A part that is one piece is one design's or nobody's: the tree stands without it until its turn comes.
@@ -1488,6 +1485,8 @@ export function createBlockout(config: Config, first: Design): BlockoutScene {
       lightsHeld = at === null ? null : f ? f.look.lightClock : at;
     },
     setTime(t: number) {
+      // Row 169 ((1606), 2c): a picture is drawn at each time set, so the pointers' measuring is counted from here.
+      pictureDrawn();
       // The film, when its driver is set and no still's camera is: everything drawn is what the film says of this time.
       const f = api.film && !api.fixedCamera ? api.film(t) : null;
       filmFrame = f;

@@ -81,21 +81,37 @@ interface Seen extends Placed {
 // Row 169: the middles real ornaments are drawn at, kept for the tree that stands. A middle is found by a walk over
 // all the tree's drawn stems (placeBall), so it is worked out once for a place, a design and a size, which are all
 // it hangs on: the twig over the place, the glass's half height and its cap.
-// Two keeps for a tree ((1598), 2): `hung`, the middles of the ornaments that hang, found when the tree is dressed
-// (keepDrawn), so that a change pays for what changed and no pointer pays for the tree; and `asked`, the middles a
-// question found by itself (a ball that would hang), which are let go together when they are too many.
+// The lead's (1604), 3 and (1606): nothing is measured when the tree changes, in a drawn picture or in a frame of
+// the film. A pointer measures only the hung ornaments it may lie on or within reach of, the nearest first, and
+// all the pointers between two drawn pictures at most MEASURED_A_PICTURE of them; a question about one ornament
+// (placeDrawn) measures that one. One not measured yet is pointed at where the number is, as it was before this
+// row, until a pointer comes near it. All are let go together when they are too many.
 const MIDDLES_KEPT = 8192;
+/**
+ * At most this many drawn middles are measured between two drawn pictures (a walk over the tree's drawn stems each),
+ * however many pointers come in between: the scene says when a picture is drawn (pictureDrawn).
+ */
+export const MEASURED_A_PICTURE = 8;
+/**
+ * How far above the number's middle a drawn middle may stand, in metres; it never stands below it. A pointer
+ * measures an ornament only where the line from the number's middle up by this much, as wide as the ornament,
+ * comes within its reach. tests/scene-drawn-kept.test.ts holds that no drawn middle stands further.
+ */
+export const LIFT_M = 0.08;
 type Middle = [number, number, number];
-interface Middles {
-  hung: Map<string, Middle>;
-  asked: Map<string, Middle>;
-}
-const middlesOf = new WeakMap<GrownTree, Middles>();
+const middlesOf = new WeakMap<GrownTree, Map<string, Middle>>();
 let measured = 0;
+// How many middles the pointers have measured since the last drawn picture.
+let sincePicture = 0;
 
-function middles(tree: GrownTree): Middles {
+/** The scene says a picture is drawn: the pointers may measure MEASURED_A_PICTURE drawn middles again. */
+export function pictureDrawn(): void {
+  sincePicture = 0;
+}
+
+function middles(tree: GrownTree): Map<string, Middle> {
   let kept = middlesOf.get(tree);
-  if (!kept) middlesOf.set(tree, (kept = { hung: new Map(), asked: new Map() }));
+  if (!kept) middlesOf.set(tree, (kept = new Map()));
   return kept;
 }
 
@@ -106,33 +122,9 @@ export function middlesMeasured(): number {
   return measured;
 }
 
-/**
- * Row 169, the lead's (1598), 2: the drawn middles of the ornaments that hang on a tree are found here, when the
- * tree is dressed, and kept. One kept from before, hung or asked, is not measured again: after one hang one ball
- * is measured, not all. One that hangs no more is let go to the asked ones. Answers how many were measured anew.
- * Nothing is measured where nothing is drawn real.
- */
-export function keepDrawn(tree: GrownTree, ornaments: readonly PointedOrnament[]): number {
-  const kept = middles(tree);
-  const hung = new Map<string, Middle>();
-  const before = measured;
-  for (const o of ornaments) {
-    if (!drawnReal(o)) continue;
-    const key = middleKey(o);
-    let c = kept.hung.get(key) ?? kept.asked.get(key);
-    if (!c) {
-      c = drawnCentre(tree, o);
-      measured += 1;
-    }
-    hung.set(key, c);
-  }
-  for (const [key, c] of kept.hung) {
-    if (hung.has(key) || kept.asked.has(key)) continue;
-    if (kept.asked.size >= MIDDLES_KEPT) kept.asked.clear();
-    kept.asked.set(key, c);
-  }
-  kept.hung = hung;
-  return measured - before;
+/** Lets go of every drawn middle kept for a tree, so the next question measures anew. For the tests that count the work. */
+export function forgetDrawn(tree: GrownTree): void {
+  middlesOf.delete(tree);
 }
 
 /** True for an ornament that is drawn real now: the ornaments' switch is on and its kind is built. */
@@ -145,14 +137,19 @@ function drawnMiddle(tree: GrownTree, o: PointedOrnament): [number, number, numb
   if (!drawnReal(o)) return ornamentCentre(tree, o);
   const kept = middles(tree);
   const key = middleKey(o);
-  let c = kept.hung.get(key) ?? kept.asked.get(key);
+  let c = kept.get(key);
   if (!c) {
-    if (kept.asked.size >= MIDDLES_KEPT) kept.asked.clear();
+    if (kept.size >= MIDDLES_KEPT) kept.clear();
     c = drawnCentre(tree, o);
     measured += 1;
-    kept.asked.set(key, c);
+    kept.set(key, c);
   }
   return c;
+}
+
+/** True where an ornament's drawn middle is in hand without a measure: a stand-in's always, a real one's once kept. */
+function middleKept(tree: GrownTree, o: PointedOrnament): boolean {
+  return !drawnReal(o) || middles(tree).has(middleKey(o));
 }
 
 /** Half the width an ornament is drawn at, in metres: a real drop is narrower than its size (ornamentSettings.drop.wide). */
@@ -164,8 +161,9 @@ function drawnHalf(o: PointedOrnament): number {
 /**
  * A hang point as the lens sees it, or null: no such point, on the far side, behind the lens or outside the window.
  * `drawn` (row 169): a taken point is seen where its ornament is drawn, not at the number; a free one is the same.
+ * With 'kept' nothing is measured: an ornament whose drawn middle is not in hand yet is seen at the number.
  */
-function seen(sight: Sight, at: number, hung: PointedOrnament | undefined, drawn = false): Seen | null {
+function seen(sight: Sight, at: number, hung: PointedOrnament | undefined, drawn: boolean | 'kept' = false): Seen | null {
   const { tree, camera, window: win } = sight;
   if (!Number.isInteger(at) || at < 0 || at >= tree.hangCount || !(win.width > 0 && win.height > 0)) return null;
   const co = exact.cos(sight.turn), si = exact.sin(sight.turn);
@@ -176,10 +174,11 @@ function seen(sight: Sight, at: number, hung: PointedOrnament | undefined, drawn
   // The near side: from the trunk out to the point, and from the point to the lens, lean the same way.
   const out = exact.hypot(hp[0], hp[2]);
   if (out > 1e-9 && hp[0] * (camera.position[0] - hp[0]) + hp[2] * (camera.position[2] - hp[2]) < 0) return null;
-  const c = hung ? (drawn ? drawnMiddle(tree, hung) : ornamentCentre(tree, hung)) : ([h.x, h.y, h.z] as [number, number, number]);
+  const real = !!hung && drawn !== false && (drawn === true || middleKept(tree, hung));
+  const c = hung ? (real ? drawnMiddle(tree, hung) : ornamentCentre(tree, hung)) : ([h.x, h.y, h.z] as [number, number, number]);
   const at3 = placeInFilmFrame(camera, win.width / win.height, round(c[0], c[1], c[2]));
   if (!at3 || at3.x < 0 || at3.x > 1 || at3.y < 0 || at3.y > 1) return null;
-  const radius = hung ? (drawn ? drawnHalf(hung) : ornamentWidth(hung.size) / 2) : FREE_RADIUS;
+  const radius = hung ? (real ? drawnHalf(hung) : ornamentWidth(hung.size) / 2) : FREE_RADIUS;
   return { x: at3.x * win.width, y: at3.y * win.height, r: (radius / (2 * at3.away * at3.half)) * win.height, away: at3.away, taken: !!hung };
 }
 
@@ -228,6 +227,57 @@ export function placeDrawn(sight: Sight, at: number, would?: WouldHang): Placed 
 }
 
 /**
+ * Row 169 ((1604), 3; (1606), 2): the drawn middles a pointer needs, measured before it picks. Of the hung
+ * ornaments drawn real whose middle is not kept yet, those the pointer may lie on or within reach of: the drawn
+ * middle stands straight above the number's by LIFT_M at most, so the way is taken to that line, less the
+ * ornament's half width. The nearest first, so one the pointer may lie on comes before one beside it. Those it may
+ * lie on are measured whatever the count; those beside it only while fewer than MEASURED_A_PICTURE have been
+ * measured since the last drawn picture. The rest wait for a pointer nearer to them.
+ */
+function measureNear(sight: Sight, hung: ReadonlyMap<number, PointedOrnament>, x: number, y: number, reach: number): void {
+  const near = nearUnmeasured(sight, hung, x, y, reach);
+  for (const { o, by } of near) {
+    // One the pointer may lie on is always measured: the page does not say a press from a move, and a press on a
+    // ball must mean that ball at once (a tap has no move before it). One beside it keeps to the picture's count.
+    if (by > 0 && sincePicture >= MEASURED_A_PICTURE) break;
+    drawnMiddle(sight.tree, o);
+    sincePicture += 1;
+  }
+}
+
+/** The hung ornaments drawn real and not measured yet that a pointer may lie on or within reach of, the nearest first; `by` at or under 0: it may lie on it. */
+export function nearUnmeasured(sight: Sight, hung: ReadonlyMap<number, PointedOrnament>, x: number, y: number, reach: number, all = false): { o: PointedOrnament; by: number }[] {
+  const { tree, camera, window: win } = sight;
+  const near: { o: PointedOrnament; by: number }[] = [];
+  if (!(win.width > 0 && win.height > 0)) return near;
+  const co = exact.cos(sight.turn), si = exact.sin(sight.turn);
+  const aspect = win.width / win.height;
+  for (const o of hung.values()) {
+    if (!drawnReal(o) || (!all && middles(tree).has(middleKey(o)))) continue;
+    if (!Number.isInteger(o.at) || o.at < 0 || o.at >= tree.hangCount) continue;
+    const h = hangPoint(tree, o.at);
+    const hx = h.x * co + h.z * si, hz = h.z * co - h.x * si;
+    // The near side, as `seen` tells it.
+    if (exact.hypot(hx, hz) > 1e-9 && hx * (camera.position[0] - hx) + hz * (camera.position[2] - hz) < 0) continue;
+    const c = ornamentCentre(tree, o);
+    const cx = c[0] * co + c[2] * si, cz = c[2] * co - c[0] * si;
+    const low = placeInFilmFrame(camera, aspect, [cx, c[1], cz]);
+    const high = placeInFilmFrame(camera, aspect, [cx, c[1] + LIFT_M, cz]);
+    if (!low || !high) continue;
+    const ax = low.x * win.width, ay = low.y * win.height;
+    const bx = high.x * win.width - ax, by = high.y * win.height - ay;
+    const len = bx * bx + by * by;
+    const t = len > 0 ? Math.min(1, Math.max(0, ((x - ax) * bx + (y - ay) * by) / len)) : 0;
+    // The half width at the nearer end of the line stands for the whole of it: the wider.
+    const r = (ornamentWidth(o.size) / 2 / (2 * Math.min(low.away * low.half, high.away * high.half))) * win.height;
+    const way = exact.hypot(x - (ax + bx * t), y - (ay + by * t)) - r;
+    if (way <= reach) near.push({ o, by: way });
+  }
+  near.sort((a, b) => a.by - b.by || a.o.at - b.o.at);
+  return near;
+}
+
+/**
  * The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree.
  * `reach` is how far from a hang point the pointer may be and still mean it, in CSS pixels.
  * `rule` is the seen place's rule and `size` the size to be hung (0 the smallest): with no rule the pick is the old one.
@@ -243,8 +293,9 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: 
   let near = -1, nearBy = Infinity, nearAway = Infinity;
   let nearFree = false;
   let open = -1, openBy = Infinity, openAway = Infinity;
+  if (drawn) measureNear(sight, hung, x, y, reach);
   for (let at = 0; at < sight.tree.hangCount; at++) {
-    const s = seen(sight, at, hung.get(at), drawn);
+    const s = seen(sight, at, hung.get(at), drawn ? 'kept' : false);
     if (!s) continue;
     const by = exact.hypot(s.x - x, s.y - y);
     if (s.taken && by <= s.r && s.away < onAway) { on = at; onAway = s.away; }
