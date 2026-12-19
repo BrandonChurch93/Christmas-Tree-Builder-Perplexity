@@ -155,6 +155,18 @@
   }, { passive: true });
   window.addEventListener('resize', light);
   light();
+  // At phone size the rail is a row that can be moved sideways: an edge fades while the row goes on past it.
+  var rail = $('rail'), row = rail ? rail.querySelector('ul') : null;
+  var edges = function () {
+    var l = row.scrollLeft > 2, r = row.scrollLeft + row.clientWidth < row.scrollWidth - 2;
+    if (l) { rail.classList.add('more-l'); } else { rail.classList.remove('more-l'); }
+    if (r) { rail.classList.add('more-r'); } else { rail.classList.remove('more-r'); }
+  };
+  if (row) {
+    row.addEventListener('scroll', edges, { passive: true });
+    window.addEventListener('resize', edges);
+    edges();
+  }
 
   // ---- The sample controls: one of a group is chosen, the slider moves. They change nothing else.
   Array.prototype.forEach.call(document.querySelectorAll('[data-one]'), function (group) {
