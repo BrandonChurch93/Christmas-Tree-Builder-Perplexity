@@ -10,6 +10,9 @@
 // - A taken hang point is pointed at where its ornament hangs (the middle of the ornament, below the point), and is
 //   as wide as the ornament is drawn. A free one is pointed at where the point is.
 // - Row 167: a free one asked with the ball that would hang is pointed at where that ball would hang, as wide as it.
+// - Row 169: all of the above is the NUMBER's place: an ornament's stand-in's. A real ball is drawn higher than its
+//   stand-in, close under its twig, by a lift of its own (hookRise, ../world/ornaments/balls.ts). `placeDrawn` is the
+//   second question beside `placeOf`: where the ornament is DRAWN. `placeOf` and the pick keep the number.
 // - The pick: an ornament whose drawn disc holds the pointer wins, the one nearest the lens when discs overlap.
 //   Otherwise the hang point nearest the pointer in the window wins, taken or free, if it is within the reach
 //   (half the least touch size of the config, or the ornament's own radius when that is more). Nothing in reach is
@@ -26,6 +29,9 @@ import * as exact from '../core/exact';
 import { wrapTurn } from '../app/view';
 import { placeInFilmFrame } from '../film/cameras';
 import { hangPoint, type GrownTree } from '../world/tree/grow';
+import { isDrop } from '../world/ornaments/balls';
+import { drawnCentre, isReal } from '../world/ornaments/build';
+import { ornamentSettings, realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
 import type { FramedCamera } from './framing';
 import type { WindowSize } from './scene';
@@ -37,6 +43,9 @@ export interface PointedOrnament {
   at: number;
   family: string;
   size: string;
+  /** Row 169: its design and its finish, which tell an ornament drawn real from a stand-in. `placeDrawn` alone reads them. */
+  design?: string | null;
+  finish?: string;
 }
 
 /** What the scene shows, as far as pointing goes. */
@@ -67,8 +76,43 @@ interface Seen extends Placed {
   taken: boolean;
 }
 
-/** A hang point as the lens sees it, or null: no such point, on the far side, behind the lens or outside the window. */
-function seen(sight: Sight, at: number, hung: PointedOrnament | undefined): Seen | null {
+// Row 169: the middles real ornaments are drawn at, kept for the tree that stands. A middle is found by a walk over
+// all the tree's drawn stems (placeBall), so it is worked out once for a place, a design and a size, which are all
+// it hangs on: the twig over the place, the glass's half height and its cap.
+const MIDDLES_KEPT = 8192;
+const middlesOf = new WeakMap<GrownTree, Map<string, [number, number, number]>>();
+
+/** True for an ornament that is drawn real now: the ornaments' switch is on and its kind is built. */
+function drawnReal(o: PointedOrnament): boolean {
+  return realOrnamentsOn() && isReal(o);
+}
+
+/** Where an ornament's middle is drawn (drawnCentre): a real one's own place, a stand-in's the number's. */
+function drawnMiddle(tree: GrownTree, o: PointedOrnament): [number, number, number] {
+  if (!drawnReal(o)) return ornamentCentre(tree, o);
+  let kept = middlesOf.get(tree);
+  if (!kept) middlesOf.set(tree, (kept = new Map()));
+  const key = `${o.at}|${o.design ?? ''}|${o.size}`;
+  let c = kept.get(key);
+  if (!c) {
+    if (kept.size >= MIDDLES_KEPT) kept.clear();
+    c = drawnCentre(tree, o);
+    kept.set(key, c);
+  }
+  return c;
+}
+
+/** Half the width an ornament is drawn at, in metres: a real drop is narrower than its size (ornamentSettings.drop.wide). */
+function drawnHalf(o: PointedOrnament): number {
+  const wide = ornamentWidth(o.size);
+  return drawnReal(o) && isDrop(o.design) ? (wide * ornamentSettings.drop.wide) / 2 : wide / 2;
+}
+
+/**
+ * A hang point as the lens sees it, or null: no such point, on the far side, behind the lens or outside the window.
+ * `drawn` (row 169): a taken point is seen where its ornament is drawn, not at the number; a free one is the same.
+ */
+function seen(sight: Sight, at: number, hung: PointedOrnament | undefined, drawn = false): Seen | null {
   const { tree, camera, window: win } = sight;
   if (!Number.isInteger(at) || at < 0 || at >= tree.hangCount || !(win.width > 0 && win.height > 0)) return null;
   const co = exact.cos(sight.turn), si = exact.sin(sight.turn);
@@ -79,10 +123,10 @@ function seen(sight: Sight, at: number, hung: PointedOrnament | undefined): Seen
   // The near side: from the trunk out to the point, and from the point to the lens, lean the same way.
   const out = exact.hypot(hp[0], hp[2]);
   if (out > 1e-9 && hp[0] * (camera.position[0] - hp[0]) + hp[2] * (camera.position[2] - hp[2]) < 0) return null;
-  const c = hung ? ornamentCentre(tree, hung) : ([h.x, h.y, h.z] as [number, number, number]);
+  const c = hung ? (drawn ? drawnMiddle(tree, hung) : ornamentCentre(tree, hung)) : ([h.x, h.y, h.z] as [number, number, number]);
   const at3 = placeInFilmFrame(camera, win.width / win.height, round(c[0], c[1], c[2]));
   if (!at3 || at3.x < 0 || at3.x > 1 || at3.y < 0 || at3.y > 1) return null;
-  const radius = hung ? ornamentWidth(hung.size) / 2 : FREE_RADIUS;
+  const radius = hung ? (drawn ? drawnHalf(hung) : ornamentWidth(hung.size) / 2) : FREE_RADIUS;
   return { x: at3.x * win.width, y: at3.y * win.height, r: (radius / (2 * at3.away * at3.half)) * win.height, away: at3.away, taken: !!hung };
 }
 
@@ -90,6 +134,9 @@ function seen(sight: Sight, at: number, hung: PointedOrnament | undefined): Seen
 export interface WouldHang {
   family: string;
   size: string;
+  /** Row 169: its design and its finish, which tell a ball drawn real from a stand-in. `placeDrawn` alone reads them. */
+  design?: string | null;
+  finish?: string;
 }
 
 /**
@@ -105,6 +152,25 @@ export function placeOf(sight: Sight, at: number, would?: WouldHang): Placed | n
   const hung = sight.ornaments.find((o) => o.at === at);
   let s = seen(sight, at, hung);
   if (s && !hung && would) s = seen(sight, at, { at, family: would.family, size: would.size });
+  return s ? { x: s.x, y: s.y, r: s.r } : null;
+}
+
+/**
+ * Row 169 (kit/REQUESTS.md): where the ornament of hang point `at` is DRAWN in the window, with the radius it is
+ * drawn at; null when the scene cannot show it. The second question beside `placeOf`, which keeps the number.
+ *
+ * A real ball hangs higher than its stand-in, close under its twig, by a lift of its own (hookRise): this answers
+ * the drawn middle (drawnCentre, what the film's lens aims at) and the drawn half width (a real drop's is its own).
+ * It is `placeOf`'s answer, bit for bit, wherever nothing is drawn real: a free point asked with no ball, an
+ * ornament whose kind is not built, and every ornament while the ornaments' look word is off. An ornament or a
+ * ball that `would` hang is told real from stand-in by its design and finish; with neither named it is a stand-in.
+ * Like `placeOf`, a free point with no place of its own answers null whatever would hang, a taken point's own
+ * ornament answers and `would` is not read, and nothing is decided by asking.
+ */
+export function placeDrawn(sight: Sight, at: number, would?: WouldHang): Placed | null {
+  const hung = sight.ornaments.find((o) => o.at === at);
+  let s = seen(sight, at, hung, true);
+  if (s && !hung && would) s = seen(sight, at, { at, ...would }, true);
   return s ? { x: s.x, y: s.y, r: s.r } : null;
 }
 

@@ -169,9 +169,10 @@ describe('the page draws the ring by it', () => {
     expect(draw).toContain("const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;");
     expect(draw).toContain('const will = kind ?? d.ornaments.find((o) => o.at === from) ?? null;');
   });
-  it('leaves a taken point alone: the scene gives a hung ball\'s middle already', () => {
+  it('gives a taken point no rule of its own: the scene places the ball that hangs there', () => {
     expect(draw).toContain('!d.ornaments.some((o) => o.at === landAt)');
-    expect(draw).toContain('} else p = free;');
+    // Row 169: a taken point is asked for the place its ball is DRAWN at, where the host has that answer.
+    expect(draw).toContain('} else p = free && landAt !== null ? drawnPlace(host, landAt) : free;');
   });
   it('still asks the scene alone where the ball goes', () => {
     expect(draw).toContain('landAt = at === null ? null : landingOf(d, at, kind,');

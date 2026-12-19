@@ -156,6 +156,13 @@ export interface AppScene extends FrameSource {
    * the ball that `would` hang, a free point answers where that ball would hang and how wide (row 167, placeOf).
    */
   place?(at: number, would?: WouldHang): { x: number; y: number; r: number } | null;
+  /**
+   * Row 169: where the ornament of hang point `at` is DRAWN in the window, with the radius it is drawn at; null as
+   * `place` is. A real ball hangs higher than the number `place` answers, by a lift of its own; this is the place of
+   * the ball one sees (placeDrawn, src/scenes/pointing.ts). The ball that `would` hang names its design and finish,
+   * which tell a real ball from a stand-in. Wherever nothing is drawn real it is `place`'s answer.
+   */
+  placeDrawn?(at: number, would?: WouldHang): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, or null when the point is not on the tree (src/scenes/pointing.ts). */
   pick?(x: number, y: number): number | null;
   /**

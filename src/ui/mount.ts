@@ -34,7 +34,7 @@ import {
   type Cause,
   type Ctx,
   type Outcome,
-  wouldHang,
+  wouldDraw,
 } from './actions';
 import { copy } from './copy';
 import { FRAME_RULE_PICKED, FRAME_RULE_START, SHEET_FRAME, createShutter, crossed, guideOf, insideGuide, frameOnOpen, type CornerMark, type FrameRule } from './photo';
@@ -47,7 +47,7 @@ import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
 import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
-import { LAND_PROBES, landAsks, landBall, landKey, landLook, landRing } from './land';
+import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
 import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, type Box as ControlBox } from './marker';
@@ -85,6 +85,13 @@ export interface UiHost {
    * middle and radius; a host that does not answers as if it were not there.
    */
   place?(at: number, would?: { family: string; size: string }): { x: number; y: number; r: number } | null;
+  /**
+   * Where the ornament of a hang point is DRAWN in the window, in CSS pixels, or null when the scene cannot show it
+   * (row 169 of kit/REQUESTS.md): a real ball hangs higher than the number `place` answers. The ball that `would`
+   * hang on a free point names its design and finish too, which tell a real ball from a stand-in. The rings that
+   * stand on a ball ask it where a host has it, else `place` (src/ui/land.ts, drawnPlace). The film's host has none.
+   */
+  placeDrawn?(at: number, would?: { family: string; size: string; design?: string | null; finish?: string }): { x: number; y: number; r: number } | null;
   /** The hang point under a point of the window, in CSS pixels, taken or free, or null when the point is not on the tree. */
   pick?(x: number, y: number): number | null;
   /**
@@ -881,7 +888,8 @@ export function mountUi(host: UiHost): Ui {
   function drawMarker(): void {
     const v = host.view();
     const o = v.selected === null || v.photo ? undefined : store.get().ornaments.find((x) => x.at === v.selected);
-    const p = o && host.place ? host.place(o.at) : null;
+    // Where the chosen ball is DRAWN (row 169): the gold ring and the bar over it stand on the ball one sees.
+    const p = o && host.place ? drawnPlace(host, o.at) : null;
     chosenUnseen = !host.film && !!o && !!host.place && !p;
     if (!o || !p) {
       marker.classList.remove('show');
@@ -1139,7 +1147,7 @@ export function mountUi(host: UiHost): Ui {
   }
   function drawCursor(): void {
     const v = host.view();
-    const p = keyAt === null || v.photo || !host.place || host.treeFocused?.() === false ? null : host.place(keyAt);
+    const p = keyAt === null || v.photo || !host.place || host.treeFocused?.() === false ? null : drawnPlace(host, keyAt);
     if (!p) {
       cursor.hidden = true;
       return;
@@ -1169,7 +1177,8 @@ export function mountUi(host: UiHost): Ui {
   /**
    * The ring at the place the click would hang or move a ball to, drawn anew or hidden. Called once a frame at most:
    * from the mouse's own frame when it has moved, and from the view's frame, where the scene is asked again only
-   * after a turn, a zoom or a change of the design, the tile, the step or the armed tool.
+   * after a turn, a zoom or a change of the design, the tile, the step or the armed tool. A turn is also the tree's
+   * own drift under a resting mouse: the ring follows it at every view, as the click will (ruling (1588), point 4).
    */
   function drawLand(moved = false): void {
     if (!landPointer) return;
@@ -1179,11 +1188,18 @@ export function mountUi(host: UiHost): Ui {
       const d = store.get();
       const kind = armed?.kind === 'move' ? null : armed ? armed.like : brush;
       if (!landOf || landOf.design !== d || landOf.kind !== kind) landOf = { design: d, kind, n: (landOf?.n ?? 0) + 1 };
-      const key = landKey(LAND_PROBES.map((at) => host.place?.(at) ?? null), landOf.n, v.step, armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '');
+      // The key carries the point the ring stands on and the view's own numbers too (land.ts, landKey; ruling
+      // (1588), point 4): near the tree no probe may be in the window while the tree turns by itself.
+      const probes = LAND_PROBES.map((at) => host.place?.(at) ?? null);
+      const tool = armed ? `${armed.kind}${armed.kind === 'move' ? armed.from : ''}` : '';
+      const changes = landOf.n;
+      const keyNow = (): string => landKey(probes, changes, v.step, tool, landAt === null ? null : host.place?.(landAt) ?? null, v);
+      const key = keyNow();
       if (moved || key !== landSeen) {
-        landSeen = key;
         const at = host.pick(landPointer.x, landPointer.y);
         landAt = at === null ? null : landingOf(d, at, kind, armed?.kind === 'move' ? armed.from : -1, cat, config.seed);
+        // Kept with the point the ring stands on now, so the next frame does not ask a second time for nothing.
+        landSeen = keyNow();
       }
       const free = landAt === null ? null : host.place(landAt);
       // The ring lies on the ball that will hang, not on the twig: down by the ball's own drop and as wide as it
@@ -1196,8 +1212,9 @@ export function mountUi(host: UiHost): Ui {
         p = landBall(free, FREE_RADIUS, ball.drop, ball.width);
         // Try 2 (decision (1579), row 167): the scene's own place of that ball where the host gives it, which holds
         // under every tilt; the rule above where it gives none or does not read the ball (land.ts, landRing).
-        p = landRing(free, host.place(landAt, wouldHang(will, ctx)), p);
-      } else p = free;
+        // Row 169 (ruling (1590), point 5): asked for the place the ball is DRAWN at, where the host has that answer.
+        p = landRing(free, drawnPlace(host, landAt, wouldDraw(will, ctx)), p);
+      } else p = free && landAt !== null ? drawnPlace(host, landAt) : free;
     } else landSeen = '';
     if (!p) {
       if (land) land.ring.hidden = land.line.hidden = true;

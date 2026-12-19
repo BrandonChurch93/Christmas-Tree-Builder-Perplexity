@@ -197,13 +197,15 @@ describe('the page draws the ring by it', () => {
   const draw = mount.slice(a, mount.indexOf('\n  }\n', a));
   it('asks the scene with the ball after try 1, and draws what landRing answers', () => {
     expect(draw).toContain('p = landBall(free, FREE_RADIUS, ball.drop, ball.width);');
-    expect(draw).toContain('p = landRing(free, host.place(landAt, wouldHang(will, ctx)), p);');
+    // Row 169 (ruling (1590), point 5): the same ask, of the scene's drawn place where the host has it, else of
+    // `place` as before (land.ts, drawnPlace; tests/ui-place-drawn.test.ts).
+    expect(draw).toContain('p = landRing(free, drawnPlace(host, landAt, wouldDraw(will, ctx)), p);');
     expect(draw.indexOf('p = landBall(')).toBeLessThan(draw.indexOf('p = landRing('));
     expect(draw.indexOf('p = landRing(')).toBeLessThan(draw.indexOf('landLook(p, landPointer'));
   });
   it('asks only for a free point: a taken one keeps the scene\'s place of the ball that hangs there', () => {
     expect(draw).toContain('!d.ornaments.some((o) => o.at === landAt)');
-    expect(draw).toContain('} else p = free;');
+    expect(draw).toContain('} else p = free && landAt !== null ? drawnPlace(host, landAt) : free;');
   });
   it('the host\'s place may take the ball, and need not', () => {
     expect(mount).toContain('  place?(at: number, would?: { family: string; size: string }): { x: number; y: number; r: number } | null;');
