@@ -565,6 +565,9 @@ export function nearestSeenFit(tree: GrownTree, around: Around, cat: Catalogue, 
     for (const { i } of shown) {
       if (!fitsAt(tree, around, cat, ornaments, { ...kind, at: i }, skip)) continue;
       if (covered(i)) continue;
+      // Row 170: a place where the ball's drawn middle would lie outside the part of the window the interface
+      // leaves free is passed over, for the mark and for the hang alike (both ask here).
+      if (tap.out?.(i, { family, size: kind.size, design: kind.design, finish: kind.finish })) continue;
       const clear = lensClear(tree, i, size, tap.lens) ?? 0;
       if (clear >= lensRule) return i;
       if (clear > bestClear) { best = i; bestClear = clear; }

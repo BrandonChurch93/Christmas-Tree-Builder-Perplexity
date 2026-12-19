@@ -35,6 +35,7 @@ import { isDrop } from '../world/ornaments/balls';
 import { drawnCentre, isReal } from '../world/ornaments/build';
 import { ornamentSettings, realOrnamentsOn } from '../world/ornaments/ornamentSettings';
 import { ORNAMENT_WIDTH, ornamentCentre, ornamentWidth } from '../world/ornaments/standin';
+import type { FreeArea } from '../ui/layout';
 import type { FramedCamera } from './framing';
 import type { WindowSize } from './scene';
 import { buriedAt, type SeenRule } from './seenPlace';
@@ -60,6 +61,24 @@ export interface Sight {
   camera: Pick<FramedCamera, 'position' | 'target' | 'fov' | 'shift'>;
   /** The window, in CSS pixels. The picture fills it. */
   window: WindowSize;
+  /**
+   * Row 170: the part of the window the interface leaves free, as shares of it (the box the frame is made for).
+   * A free hang point outside it is passed over as a buried one is. Left out or null: the whole window, as before.
+   */
+  free?: FreeArea | null;
+}
+
+/**
+ * Row 170: true where a place of the window, in CSS pixels, lies outside the part the interface leaves free: under
+ * the panel at the side, under the sheet, or behind the pills along the top (between them it is free).
+ */
+export function outOfFree(sight: Pick<Sight, 'free' | 'window'>, x: number, y: number): boolean {
+  const f = sight.free;
+  if (!f) return false;
+  const u = x / sight.window.width, v = y / sight.window.height;
+  if (u < f.left || u > f.right || v > f.bottom) return true;
+  if (v >= f.top) return false;
+  return !(f.between && u >= f.between[0] && u <= f.between[1]);
 }
 
 /** A place in the window: CSS pixels from the left and from the top, and the radius the ornament is drawn at. */
@@ -291,7 +310,7 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: 
   for (const o of sight.ornaments) hung.set(o.at, o);
   let on = -1, onAway = Infinity;
   let near = -1, nearBy = Infinity, nearAway = Infinity;
-  let nearFree = false;
+  let nearFree = false, nearOut = false;
   let open = -1, openBy = Infinity, openAway = Infinity;
   if (drawn) measureNear(sight, hung, x, y, reach);
   for (let at = 0; at < sight.tree.hangCount; at++) {
@@ -300,13 +319,15 @@ export function pickAt(sight: Sight, x: number, y: number, reach: number, rule: 
     const by = exact.hypot(s.x - x, s.y - y);
     if (s.taken && by <= s.r && s.away < onAway) { on = at; onAway = s.away; }
     if (by > Math.max(reach, s.taken ? s.r : 0)) continue;
-    if (by < nearBy || (by === nearBy && s.away < nearAway)) { near = at; nearBy = by; nearAway = s.away; nearFree = !s.taken; }
-    if (rule && !s.taken && (by < openBy || (by === openBy && s.away < openAway)) && !buriedAt(sight.tree, at, size, rule)) { open = at; openBy = by; openAway = s.away; }
+    // Row 170: a free place outside the part of the window left free is passed over as a buried one is.
+    const out = !s.taken && outOfFree(sight, s.x, s.y);
+    if (by < nearBy || (by === nearBy && s.away < nearAway)) { near = at; nearBy = by; nearAway = s.away; nearFree = !s.taken; nearOut = out; }
+    if (rule && !s.taken && !out && (by < openBy || (by === openBy && s.away < openAway)) && !buriedAt(sight.tree, at, size, rule)) { open = at; openBy = by; openAway = s.away; }
   }
   if (on >= 0) return on;
   if (near < 0) return null;
   // The seen place: where the old pick's answer is a free place that is buried, the nearest open free place in reach.
-  return nearFree && open >= 0 && buriedAt(sight.tree, near, size, rule) ? open : near;
+  return nearFree && open >= 0 && (nearOut || buriedAt(sight.tree, near, size, rule)) ? open : near;
 }
 
 /**
@@ -332,6 +353,12 @@ export function tapOf(sight: Sight, x: number, y: number, at: number): KeptTap {
     ball(place: number, family: string, size: string): Placed | null {
       const s = seen(bare, place, { at: place, family, size });
       return s ? { x: s.x, y: s.y, r: s.r } : null;
+    },
+    out(place: number, would: WouldHang): boolean {
+      if (!bare.free) return false;
+      // Not in the window at all (above its top edge, say) is outside the part left free as well.
+      const p = placeDrawn(bare, place, would);
+      return p === null || outOfFree(bare, p.x, p.y);
     },
     lens: [lx * co - lz * si, ly, lz * co + lx * si],
   };
