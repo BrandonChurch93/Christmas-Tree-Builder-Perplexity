@@ -45,7 +45,7 @@ import { buildStrand, loaderHtml, runOf, type LoadStep } from './loader';
 import { amountText, colourName, esc, familyInSight, liveText, brushTakes, panelBall, railHtml, restyles, shownKind, statsHtml, stepHtml, type PanelState } from './steps';
 import { amountForBulb, lightStops } from './amount';
 import { watchPictures } from './tiles';
-import { keepSheet, railAim, railEdges, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
+import { RAIL_PAD_REM, RAIL_STEP_REM, keepSheet, railAim, railEdges, railPeek, sheetFree, sheetKeptDown, sheetMoved } from './sheet';
 import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHeld, type BusyNames, type Share } from './busy';
 import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
@@ -804,7 +804,17 @@ export function mountUi(host: UiHost): Ui {
   }
   // Only when the chosen step or the row's own width has changed: a row the visitor has scrolled stays where it was left.
   let railFor = '';
+  // A phone on its side: where the row would end at a step's edge, its steps are given the width at which the first
+  // hidden one shows by half (sheet.ts, railPeek; ruling (1694), 2). Where every step stands whole, and in every
+  // other layout, the row is as the style sheet draws it. Never in the film.
+  function railWide(): void {
+    const px = layout.low && !host.film ? railPeek(rail.clientWidth, RAIL_PAD_REM * layout.remPx, RAIL_STEP_REM * layout.remPx, $$('button[data-a="step"]', rail).length) : null;
+    rail.classList.toggle('peek', px !== null);
+    if (px === null) rail.style.removeProperty('--rail-step');
+    else rail.style.setProperty('--rail-step', `${px.toFixed(2)}px`);
+  }
   function railShow(): void {
+    railWide();
     if (layout.layout === 'sheet' || layout.low) {
       const on = rail.querySelector<HTMLElement>('button.on');
       const mark = `${on?.dataset.v ?? ''} ${rail.clientWidth}`;

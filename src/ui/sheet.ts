@@ -72,6 +72,57 @@ export function railAim(left: number, width: number, clientWidth: number, scroll
   return Math.min(most, Math.max(0, left + width / 2 - clientWidth / 2));
 }
 
+/** A step of the row that slides, and the row's own padding at each end, in rem (ui.css, [data-low] #rail). */
+export const RAIL_STEP_REM = 4.4;
+export const RAIL_PAD_REM = 0.25;
+/** So much of the first hidden step, as a share of its width, tells a visitor that the row goes on: its sign is in sight. */
+export const RAIL_PEEK_LEAST = 0.35;
+/**
+ * A step that shows by more than this share of its width reads as whole: neither its sign nor its name is cut (the
+ * sign stands in the middle third of a step, the shortest name, Base, in its middle 0.42).
+ */
+export const RAIL_WHOLE_FROM = 0.65;
+/** So much of the first hidden step is shown where the rule acts. */
+export const RAIL_PEEK = 0.5;
+/** The narrowest and the widest a step is made, as shares of its own width: narrower, the longest name meets its neighbour. */
+export const RAIL_STEP_LEAST = 0.88;
+export const RAIL_STEP_MOST = 1.25;
+
+/**
+ * THE ROW OF STEPS NEVER ENDS AT A STEP'S EDGE (ruling (1694), 2). MEASURED at 844 by 390 by finger (hold jA,
+ * 4c4ed88b): the row showed 313 of its 377 px, five steps whole, and 1.53 px of the sixth, Room; the fade at the
+ * row's edge fell on the fifth, and nothing told that a sixth waits. Where the row holds all its steps whole the
+ * answer is null and nothing is changed. Where a step is hidden and the row would end within a step's edge (the
+ * first hidden step shows by less than RAIL_PEEK_LEAST, or the last shown one is cut by so little that it reads
+ * whole), the answer is the width, in px, each step is given so that the first hidden step shows by RAIL_PEEK of
+ * itself: a little narrower where the names still stand apart, else a little wider. A row that overflows by less
+ * than its steps can give is made to hold them all. Null too where a cut step tells already, or no width will do.
+ * `clientWidth` is the row's own, its padding in it; `pad` its padding at one end; `step` a step's width as drawn.
+ */
+export function railPeek(clientWidth: number, pad: number, step: number, steps: number): number | null {
+  if (![clientWidth, pad, step, steps].every(Number.isFinite) || clientWidth <= 0 || pad < 0 || step <= 0 || steps < 1) return null;
+  // Every step stands whole: the row stays as it is, to the pixel. Half a pixel is no hidden step.
+  if (steps * step + 2 * pad <= clientWidth + 0.5) return null;
+  const room = clientWidth - pad;
+  if (room <= 0) return null;
+  const whole = Math.floor(room / step + 1e-9);
+  const piece = room / step - whole;
+  if (piece >= RAIL_PEEK_LEAST && piece <= RAIL_WHOLE_FROM) return null;
+  // The steps that read as whole now.
+  const n = piece > RAIL_WHOLE_FROM ? whole + 1 : whole;
+  const least = step * RAIL_STEP_LEAST;
+  const most = step * RAIL_STEP_MOST;
+  // They are all of them: a little narrower and the row holds every step, with nothing to slide.
+  if (n >= steps) {
+    const all = (clientWidth - 2 * pad) / steps;
+    if (all >= least) return all;
+  }
+  const narrower = n < steps ? room / (n + RAIL_PEEK) : 0;
+  if (narrower >= least) return narrower;
+  const wider = n >= 2 ? room / (n - 1 + RAIL_PEEK) : 0;
+  return wider > 0 && wider <= most ? wider : null;
+}
+
 /** At which edges of the row of steps more of it waits: the row fades there. A share of a pixel is no more. */
 export function railEdges(scrollLeft: number, clientWidth: number, scrollWidth: number): { left: boolean; right: boolean } {
   if (![scrollLeft, clientWidth, scrollWidth].every(Number.isFinite)) return { left: false, right: false };
