@@ -118,6 +118,20 @@ export function wordRoomLeft(freeLeft: number, panelRight: number | null): numbe
   return panelRight === null || !Number.isFinite(panelRight) ? freeLeft : Math.max(freeLeft, panelRight);
 }
 
+/**
+ * The middle of a chosen ornament's name for a visitor (ruling (1651), 2). The name stood with its middle on the
+ * ornament's and nothing kept it in the picture: under a ball chosen near the panel, on a desk or on a phone held on
+ * its side, its round left end and its first letter lay under the panel. Its middle is the ornament's (`x`), moved
+ * sideways by as little as keeps the name whole in `room`, the room of the word by the ring, with the word's own edge
+ * on both sides. Where the room is too narrow to hold it whole the name stays under its ornament, as before. It is
+ * moved sideways only: its head is the marker's (markerPlace, tagY). The film's name is not passed through this.
+ */
+export function nameMid(x: number, width: number, room: Pick<Box, 'left' | 'right'>, rem: number): number {
+  if (!Number.isFinite(width) || width <= 0 || !wordFits(width, room, rem)) return x;
+  const half = width / 2 + WORD_EDGE_REM * rem;
+  return Math.min(Math.max(x, room.left + half), room.right - half);
+}
+
 export function wordPlace(
   x: number,
   y: number,

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { teachNext } from '../src/ui/first';
-import { footRow, markerPlace, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
+import { footRow, markerPlace, nameMid, TAG_GAP_REM, teachFoot, WORD_EDGE_REM, WORD_FOOT_REM, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box } from '../src/ui/marker';
 
 const mount = readFileSync(new URL('../src/ui/mount.ts', import.meta.url), 'utf8');
 const draw = mount.slice(mount.indexOf('  function drawMarker(): void {'), mount.indexOf('  function armedWords(): string | null {'));
@@ -169,5 +169,53 @@ describe('the room of the word by the ring beside a panel', () => {
     expect(draw).not.toContain('left: free.left * w.width');
     expect(mount).toContain("const panel = host.film || layout.layout === 'sheet' ? null : $('#panel').getBoundingClientRect();");
     expect(mount).toContain('return { left: wordRoomLeft(left, panel && panel.width > 0 && panel.left <= left ? panel.right : null), top: 0, right: free.right * w.width, bottom: barRoom().bottom };');
+  });
+});
+
+// Ruling (1651), 2. At 844 by 390 by touch, the view nearer (2.0x), a ball chosen at 398.27 across had its name
+// ("Mercury  Red, mirror finish") with its round left end and the first stroke of its M under the panel, whose right
+// edge is drawn at 329: the name's middle was the ball's and nothing kept it in the picture.
+describe('the name of a chosen ornament beside a panel', () => {
+  const rem14 = 14;
+  const edge = WORD_EDGE_REM * rem14;
+  const PANEL_RIGHT = 329;
+  const room = { left: wordRoomLeft(228, PANEL_RIGHT), right: 830 };
+  const NAME = 170;
+
+  it('stands whole beside the panel with the word\'s own edge, moved by as little as that takes', () => {
+    // As it stood, with a name 170 px wide (a round number, not measured): its left end under the panel.
+    expect(398.27 - NAME / 2).toBeLessThan(PANEL_RIGHT);
+    const mid = nameMid(398.27, NAME, room, rem14);
+    expect(mid - NAME / 2).toBeCloseTo(PANEL_RIGHT + edge, 6);
+    // A ball whose name is clear of the panel keeps it dead under itself, to the pixel.
+    expect(nameMid(PANEL_RIGHT + edge + NAME / 2, NAME, room, rem14)).toBe(PANEL_RIGHT + edge + NAME / 2);
+    expect(nameMid(600, NAME, room, rem14)).toBe(600);
+    // The same at the room's right side.
+    expect(nameMid(820, NAME, room, rem14) + NAME / 2).toBeCloseTo(room.right - edge, 6);
+  });
+
+  it('stays under its ornament where the room cannot hold it whole, or where it has no width (a sheet draws no name)', () => {
+    expect(nameMid(340, NAME, { left: 329, right: 329 + NAME + 2 * edge - 1 }, rem14)).toBe(340);
+    expect(nameMid(340, NAME, { left: 329, right: 329 + NAME + 2 * edge }, rem14)).toBe(329 + edge + NAME / 2);
+    expect(nameMid(340, 0, room, rem14)).toBe(340);
+    expect(nameMid(340, Number.NaN, room, rem14)).toBe(340);
+  });
+
+  it('the page moves a visitor\'s name only: the film\'s name stays on its ornament\'s middle, so no film frame changes', () => {
+    // The place every name is given first, the film's as the visitor's: the ornament's middle.
+    const plain = 'tag.style.left = `${p.x}px`;';
+    expect(draw.split(plain).length).toBe(2);
+    // The one call of the rule, and it is not made in the film.
+    const cure = 'if (!host.film) tag.style.left = `${nameMid(p.x, nameWide(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), rem)}px`;';
+    expect(draw.split(cure).length).toBe(2);
+    expect(draw.split('nameMid(').length).toBe(2);
+    expect(draw.indexOf(cure)).toBeGreaterThan(draw.indexOf(plain));
+    // No other row of the page sets the name's place across.
+    expect(mount.split('tag.style.left').length).toBe(3);
+    // The room is the word's own, read again only when the window, the layout, the rem or what the page shows changes.
+    expect(mount).toContain('nameRoomBox = wordRoom();');
+    expect(mount).toContain('const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${layout.remPx}|${app.dataset.state}|${app.dataset.ui}|${app.dataset.held}|${aboveAt}`;');
+    // The name's width is read once for a name, a rem and a layout, not on every frame.
+    expect(mount).toContain('const key = `${name}|${layout.remPx}|${layout.layout}`;');
   });
 });

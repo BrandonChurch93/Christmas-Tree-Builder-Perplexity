@@ -50,7 +50,7 @@ import { busyName, busyOf, busySaid, busyStill, withBusy, type Busy, type BusyHe
 import { LAND_PROBES, drawnPlace, landAsks, landBall, landKey, landLook, landRing } from './land';
 import { boxOf, partOf, startPoint, stepFrom, type Seen, type Way } from './reach';
 import { NOTICE_LINK_MS, NOTICE_MS, standThenGo, type NoticeClock } from './notice';
-import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
+import { ABOVE_GLIDE_MS, CLEAR_REM, footRow, markerPlace, nameMid, teachFoot, wordFits, wordFoot, wordPlace, wordRoomLeft, type Box as ControlBox } from './marker';
 
 // The selection tag sits where the scene says the ornament is in the window, and a click or a drag on the tree asks the
 // scene which hang point it met: hang, select, move, copy and remove are wired. Its ring and its buttons are still the
@@ -921,6 +921,9 @@ export function mountUi(host: UiHost): Ui {
     tag.innerHTML = `${esc(o.design)} <span>${esc(copy.ornaments.tag(colourName(o.colour, cat), o.finish))}</span>`;
     // While Move or Copy is armed the name gives way on the page: the armed word takes its place (below).
     tag.style.visibility = nameShows(armed !== null, !!host.film) ? '' : 'hidden';
+    // Ruling (1651), 2: a visitor's name is kept whole in the room of the word by the ring, clear of the panel
+    // (./marker.ts, nameMid). The film's name stays under its ornament, where it always was: no film frame changes.
+    if (!host.film) tag.style.left = `${nameMid(p.x, nameWide(tag, `${o.design}|${o.colour}|${o.finish}`), nameRoom(), rem)}px`;
     // Decision (1423), 5: where the ring is drawn the word of an armed Move or Copy stands under it, in the name's
     // place and clear of the ring, and the hint gives way to it. Never in the film, and not while the keys hold the hint.
     const says = armedWordAt(armed !== null, true, keysOn(), !!host.film) === 'ring' ? armedWords() : null;
@@ -1001,6 +1004,31 @@ export function mountUi(host: UiHost): Ui {
     const left = free.left * w.width;
     const panel = host.film || layout.layout === 'sheet' ? null : $('#panel').getBoundingClientRect();
     return { left: wordRoomLeft(left, panel && panel.width > 0 && panel.left <= left ? panel.right : null), top: 0, right: free.right * w.width, bottom: barRoom().bottom };
+  }
+
+  // The chosen ornament's name: which name at which size of the rem and in which layout, and its width, read once
+  // for each; and the room it is kept in, read again only when the window, the layout or what the page shows has
+  // changed, not on every frame (as controlBoxes below).
+  let nameFor = '';
+  let nameWidth = 0;
+  let nameRoomFor = '';
+  let nameRoomBox: ControlBox = { left: 0, top: 0, right: 0, bottom: 0 };
+  function nameWide(tag: HTMLElement, name: string): number {
+    const key = `${name}|${layout.remPx}|${layout.layout}`;
+    if (nameFor !== key) {
+      nameFor = key;
+      nameWidth = tag.offsetWidth;
+    }
+    return nameWidth;
+  }
+  function nameRoom(): ControlBox {
+    // The panel's edge is in it by all that moves or hides the panel: the window, the layout, the rem, what the page shows.
+    const key = `${window.innerWidth}|${window.innerHeight}|${app.dataset.layout}|${layout.remPx}|${app.dataset.state}|${app.dataset.ui}|${app.dataset.held}|${aboveAt}`;
+    if (key !== nameRoomFor) {
+      nameRoomFor = key;
+      nameRoomBox = wordRoom();
+    }
+    return nameRoomBox;
   }
 
   /** Where the bar of a chosen ornament may stand: the window, and on a sheet the picture above the sheet. */
