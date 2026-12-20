@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import raw from '../config/showcase.json';
 import registerFile from '../parts/PARTS.json';
 import methodText from '../kit/03-METHOD.md?raw';
-import type { Config } from '../src/core/config';
+import type { FullConfig } from '../src/core/config';
 import { checkRegister, flagsIn, hashFiles, kitRows, withoutFlags, type CheckIo, type Flags, type Register, type RegisterPart } from '../tools/lib/parts.mjs';
 
-const config = raw as unknown as Config;
+const config = raw as unknown as FullConfig;
 const live = registerFile as unknown as Register;
 const sources = import.meta.glob('../src/**/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const sourceText = new Map(Object.entries(sources).map(([path, text]) => [path.replace(/^\.\.\//, ''), text]));

@@ -1,8 +1,16 @@
 // The one source of every number, id, name and path the kit sets (kit/05-ARCHITECTURE.md, The config).
 // validateConfig returns every problem it finds; loadConfig throws on the first run that has any.
 import raw from '../../config/showcase.json';
+import { isPageCopy } from './pageConfig';
+import type { KitOnlyKey } from './pageConfig';
 
-export type Config = typeof raw;
+/** The whole file, as the kit's tools and the tests read it. */
+export type FullConfig = typeof raw;
+/**
+ * What the page's code may read. The page's bundle carries a copy without the kit's own keys (./pageConfig.ts,
+ * vite.config.ts), so a read of one of them from the page is a type error here and never a blank at a visitor's.
+ */
+export type Config = Omit<FullConfig, KitOnlyKey>;
 export type FormatName = keyof Config['formats'];
 export type TierName = keyof Config['tiers'];
 export type LevelName = 'high' | 'medium' | 'low';
@@ -105,7 +113,7 @@ export function validateConfig(input: unknown, opts: ValidateOptions = {}): stri
   }
   if (problems.length) return problems; // Nothing below is safe to read until the shape is whole.
 
-  const c = cfg as unknown as Config;
+  const c = cfg as unknown as FullConfig;
 
   // Names: every name is the project name (kit/shared/HOUSE-RULES.md, Project names).
   if (c.pageTitle !== c.name) problems.push(`pageTitle "${c.pageTitle}" is not the project name "${c.name}"`);
@@ -265,8 +273,16 @@ export function validateConfig(input: unknown, opts: ValidateOptions = {}): stri
   return problems;
 }
 
-/** The validated config. Throws, loudly, with every problem listed. */
+/**
+ * The validated config. Throws, loudly, with every problem listed.
+ *
+ * In a visitor's browser the file is the page's copy (./pageConfig.ts). The whole file was checked by this same
+ * check when that copy was made (vite.config.ts), and the keys the check asks for are not in the copy, so the page
+ * takes it as it is. The test is one the build settles, so the check itself is left out of the page's code.
+ */
 export function loadConfig(opts: ValidateOptions = {}): Config {
+  if (!import.meta.env.SSR) return raw;
+  if (isPageCopy(raw)) throw new Error('config: the kit was handed the page copy of config/showcase.json; it reads the whole file');
   const problems = validateConfig(raw, opts);
   if (problems.length) throw new Error(`config/showcase.json is not sound:\n- ${problems.join('\n- ')}`);
   return raw;
