@@ -15,12 +15,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: named
-            way: d3d11
-            args: ''
-            headed: '0'
-            only: 'live_d1'
-            named: '1'
+          - name: parts
+            run: bisect
+            group: a
+            dump: '1'
+          - name: functions
+            run: bisect
+            group: b
+            dump: '0'
+          - name: loops
+            run: bisect
+            group: c
+            dump: '0'
     steps:
       - uses: actions/checkout@v4
       - name: keep crash records
@@ -43,7 +49,22 @@ jobs:
           npm i playwright --no-audit --no-fund
           wmic cpu get name,numberofcores,numberoflogicalprocessors || true
           wmic path win32_videocontroller get name,adapterram,driverversion || true
+      - name: One program at a time (${{ matrix.name }})
+        if: matrix.run == 'bisect'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p out/win_${{ matrix.name }}
+          node bisect.mjs 2> out/win_${{ matrix.name }}/bisect_stderr.txt || true
+          tail -c 1500 out/win_${{ matrix.name }}/bisect_stderr.txt || true
+        env:
+          CTB_OUT: out/win_${{ matrix.name }}
+          CTB_CHANNEL: chrome
+          CTB_WAY: d3d11
+          CTB_GROUP: ${{ matrix.group }}
+          CTB_DUMP: ${{ matrix.dump }}
       - name: Chrome on ${{ matrix.name }}
+        if: matrix.run != 'bisect'
         continue-on-error: true
         shell: bash
         run: |
