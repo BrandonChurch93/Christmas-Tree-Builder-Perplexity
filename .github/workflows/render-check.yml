@@ -1,0 +1,96 @@
+# Dec 29, 2026: a render check. Opens the public address in real browsers on hosted Mac (Apple graphics, Metal)
+# and Windows (Direct3D) machines and keeps pictures and numbers. It changes nothing in the app.
+name: render-check
+on:
+  push:
+    branches: ['check/render-hosts-1229']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: machine and tools
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string
+          system_profiler SPDisplaysDataType | head -30
+          node --version
+          npm init -y > /dev/null
+          npm i playwright --no-audit --no-fund
+          npx playwright install webkit
+          ls /Applications | grep -i -E "chrome|safari|edge|firefox" || true
+      - name: Chrome, headless, Metal
+        continue-on-error: true
+        run: node check.mjs
+        env:
+          CTB_OUT: out/mac_chrome_headless
+          CTB_PLAN_FILE: plan_mac.json
+          CTB_CHANNEL: chrome
+          CTB_WAY: metal
+          CTB_VSYNC: '1'
+          CTB_JPEG: '70'
+          CTB_TAG: mac_chrome_headless_metal
+      - name: Chrome, with a window, as it starts by itself
+        continue-on-error: true
+        run: node check.mjs
+        env:
+          CTB_OUT: out/mac_chrome_window
+          CTB_PLAN_FILE: plan_mac.json
+          CTB_CHANNEL: chrome
+          CTB_WAY: plain
+          CTB_HEADED: '1'
+          CTB_VSYNC: '1'
+          CTB_JPEG: '70'
+          CTB_ONLY: 'live_mbp14|live_d1|live_phone'
+          CTB_TAG: mac_chrome_window_plain
+      - name: WebKit (Safari's engine), with a window
+        continue-on-error: true
+        run: node check.mjs
+        env:
+          CTB_OUT: out/mac_webkit_window
+          CTB_PLAN_FILE: plan_mac.json
+          CTB_ENGINE: webkit
+          CTB_WAY: plain
+          CTB_HEADED: '1'
+          CTB_JPEG: '70'
+          CTB_ONLY: 'live_mbp14|live_d1|live_phone'
+          CTB_TAG: mac_webkit_window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-check-mac
+          path: out
+          retention-days: 5
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        shell: bash
+        run: |
+          node --version
+          npm init -y > /dev/null
+          npm i playwright --no-audit --no-fund
+      - name: Chrome, headless, Direct3D 11
+        continue-on-error: true
+        shell: bash
+        run: node check.mjs
+        env:
+          CTB_OUT: out/win_chrome_d3d11
+          CTB_PLAN_FILE: plan_mac.json
+          CTB_CHANNEL: chrome
+          CTB_WAY: d3d11
+          CTB_VSYNC: '1'
+          CTB_JPEG: '70'
+          CTB_ONLY: 'live_mbp14|live_d1|live_phone'
+          CTB_TAG: win_chrome_headless_d3d11
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: render-check-windows
+          path: out
+          retention-days: 5

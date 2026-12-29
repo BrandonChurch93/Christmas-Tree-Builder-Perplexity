@@ -1,0 +1,14 @@
+{
+  "sites": {
+    "live": "https://www.brandonchurchportfolio.com/try/christmas-tree-builder/index.html",
+    "pplx": "https://christmastreebuilder.pplx.app/"
+  },
+  "cases": [
+    { "key": "live_mbp14", "site": "live", "w": 1512, "h": 857, "dpr": 2, "loads": 2, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] },
+    { "key": "live_d1", "site": "live", "w": 1440, "h": 900, "dpr": 1, "after": [0.3, 1.5, 4, 9], "pressName": "twinkle", "afterPress": [0.3, 2, 6] },
+    { "key": "live_mbp16", "site": "live", "w": 1728, "h": 992, "dpr": 2, "after": [0.3, 1.5, 4, 9], "pressName": "room lights out", "afterPress": [0.3, 2, 6] },
+    { "key": "live_5k", "site": "live", "w": 2560, "h": 1300, "dpr": 2, "after": [0.3, 1.5, 4, 9], "pressName": "multicolor", "afterPress": [0.3, 2, 6] },
+    { "key": "live_phone", "site": "live", "w": 390, "h": 844, "dpr": 3, "touch": true, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] },
+    { "key": "pplx_mbp14", "site": "pplx", "w": 1512, "h": 857, "dpr": 2, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] }
+  ]
+}
