@@ -167,8 +167,9 @@ const one = async (name, fs, vs, more) => {
   try {
     if (!browser || more) { if (browser) await browser.close().catch(() => {}); browser = await start(more || []); result.browser = browser.version(); }
     const page = await browser.newPage();
-    const got = await within(link(page, vs, fs, { compileOnly, keep: keepHlsl.includes(name) }), 150000, name);
-    if (got.hlslText) writeFileSync(join(out, `hlsl_${name}.txt`), got.hlslText);
+    const plain = name.split('#')[0];
+    const got = await within(link(page, vs, fs, { compileOnly, keep: keepHlsl.includes('all') || keepHlsl.includes(plain) }), 150000, name);
+    if (got.hlslText) writeFileSync(join(out, `hlsl_${plain}.txt`), got.hlslText);
     delete got.hlslText;
     Object.assign(row, got);
     await page.close().catch(() => {});
