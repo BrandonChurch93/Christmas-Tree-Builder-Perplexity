@@ -15,38 +15,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: d3d11
+          - name: named
             way: d3d11
             args: ''
             headed: '0'
-            only: 'live_mbp14|live_d1|live_small|live_phone|pplx_mbp14'
-          - name: d3d11_nowatchdog
-            way: d3d11
-            args: '--disable-gpu-watchdog'
-            headed: '0'
-            only: 'live_mbp14|live_d1'
-          - name: d3d11_window
-            way: d3d11
-            args: ''
-            headed: '1'
-            only: 'live_mbp14|live_d1'
-          - name: d3d11on12
-            way: d3d11on12
-            args: ''
-            headed: '0'
-            only: 'live_mbp14'
-          - name: swiftshader
-            way: swiftshader
-            args: ''
-            headed: '0'
-            only: 'live_mbp14|live_d1'
-          - name: plain_window
-            way: plain
-            args: ''
-            headed: '1'
-            only: 'live_mbp14|live_d1'
+            only: 'live_d1'
+            named: '1'
     steps:
       - uses: actions/checkout@v4
+      - name: keep crash records
+        shell: pwsh
+        run: |
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          New-Item -Path "$k\LocalDumps" -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpFolder -Value 'C:\ctbdumps' -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpCount -Value 4 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path $k -Name Disabled -Value 0 -PropertyType DWord -Force | Out-Null
+          New-Item -ItemType Directory -Path C:\ctbdumps -Force | Out-Null
+          Get-ItemProperty $k | Format-List Disabled, DontShowUI
+          Test-Path 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
       - name: tools
         shell: bash
         run: |
@@ -74,9 +62,29 @@ jobs:
           CTB_JPEG: '60'
           CTB_DEEP: '1'
           CTB_FRESH: '1'
+          CTB_NAMED: ${{ matrix.named }}
           CTB_ONLY: ${{ matrix.only }}
           CTB_TAG: win_${{ matrix.name }}
           DEBUG: 'pw:browser'
+      - name: crash records
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $o = "out\win_${{ matrix.name }}"
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001 } -MaxEvents 16 -ErrorAction SilentlyContinue | ForEach-Object { '--- ' + $_.TimeCreated.ToString('o') + ' id ' + $_.Id; $_.Message } | Out-File -FilePath "$o\crash_events.txt" -Encoding utf8
+          if (Test-Path "$o\crash_events.txt") { Get-Content "$o\crash_events.txt" -TotalCount 60 }
+          Get-ChildItem C:\ctbdumps -ErrorAction SilentlyContinue | Format-Table Name, Length
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          $n = 0
+          foreach ($d in (Get-ChildItem C:\ctbdumps -Filter *.dmp -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 2)) {
+            $n += 1
+            if ($d.Length -lt 60MB) { Copy-Item $d.FullName "$o\crash_$n.dmp" }
+            if (Test-Path $cdb) {
+              & $cdb -z $d.FullName -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols" -c ".ecxr; kc 70; .echo ----; ~*kc 4; .echo ----; lm; q" 2>&1 | Out-File -FilePath "$o\crash_stack_$n.txt" -Encoding utf8
+              Get-Content "$o\crash_stack_$n.txt" | Select-String -Pattern '^[0-9a-f]{2} |Exception|overflow' | Select-Object -First 90
+            }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -25,6 +25,9 @@ const tagOf = process.env.CTB_TAG || '';
 // for every load. CTB_ARGS: further words for the browser, parted by spaces.
 const deep = process.env.CTB_DEEP === '1';
 const fresh = process.env.CTB_FRESH === '1';
+// CTB_NAMED=1 (with CTB_DEEP=1): after every linkProgram of the page, read its link status at once, so each
+// program is timed alone; keeps the name the page gives each program, and the text of the slow and failed ones.
+const named = process.env.CTB_NAMED === '1';
 const EXTRA = (process.env.CTB_ARGS || '').split(' ').filter(Boolean);
 await mkdir(join(outDir, 'jpg'), { recursive: true });
 
@@ -231,6 +234,28 @@ const init = (cfg) => {
         } else if (a[1] === 0x91b1) g.progs.completionReads += 1;
       }
     };
+    if (cfg.named) {
+      const src = new WeakMap(); const parts = new WeakMap();
+      g.links = []; g.kept = []; g.failedKept = 0;
+      const ss = c.shaderSource.bind(c); const att = c.attachShader.bind(c); const lp = c.linkProgram.bind(c); const gp = c.getProgramParameter.bind(c);
+      c.shaderSource = (sh, text) => { src.set(sh, String(text)); return ss(sh, text); };
+      c.attachShader = (pr, sh) => { const l = parts.get(pr) || []; l.push(sh); parts.set(pr, l); return att(pr, sh); };
+      let prev = null;
+      c.linkProgram = (pr) => {
+        lp(pr);
+        const t = performance.now();
+        let ok = null; try { ok = gp(pr, 0x8b82); } catch (e) { ok = 'threw'; }
+        const ms = performance.now() - t;
+        const texts = (parts.get(pr) || []).map((sh) => src.get(sh) || '');
+        const pick = (re) => { for (const x of texts) { const m = re.exec(x); if (m) return m[1].trim(); } return ''; };
+        const row = { n: g.links.length, at: Math.round(performance.now()), ms: Math.round(ms), ok, lost: c.isContextLost(), name: pick(/#define SHADER_NAME ([^\n]*)/), type: pick(/#define SHADER_TYPE ([^\n]*)/), len: texts.map((x) => x.length) };
+        g.links.push(row);
+        const failed = ok !== true;
+        if (failed && g.failedKept < 2) { g.failedKept += 1; if (prev && !g.kept.some((k) => k.n === prev.n)) g.kept.push({ ...prev, why: 'before the first failed' }); g.kept.push({ n: row.n, ms: row.ms, why: 'failed', texts }); }
+        else if (!failed && ms >= 1200 && g.kept.length < 8) g.kept.push({ n: row.n, ms: row.ms, why: 'slow', texts });
+        prev = { n: row.n, ms: row.ms, texts };
+      };
+    }
     for (const name of NAMES) {
       const f = c[name];
       if (typeof f !== 'function') continue;
@@ -324,7 +349,7 @@ try {
         ...(cs.touch ? { userAgent: engineName === 'webkit' ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' } : {}),
       });
       try {
-        await ctx.addInitScript(init, { step: cs.clock || 0, deep });
+        await ctx.addInitScript(init, { step: cs.clock || 0, deep, named });
         const page = await ctx.newPage();
         const seen = new Map();
         const add = (s) => {
@@ -421,8 +446,16 @@ try {
               calls: g.calls, parallel: g.parallel, progs: g.progs, fail: g.fail,
               byName: Object.fromEntries(Object.entries(g.byName).sort((a, b) => b[1][1] - a[1][1]).slice(0, 24).map(([k, v]) => [k, [v[0], r1(v[1]), r1(v[2])]])),
               slow: [...g.slow].sort((a, b) => a[0] - b[0]).slice(0, 70), atLoss: g.atLoss, lastNotable: g.atLoss ? null : g.notable.slice(-25),
+              links: g.links || null,
             };
           }).catch((e) => ({ error: String(e).slice(0, 160) }));
+          if (named) {
+            const kept = await page.evaluate(() => ((window.__w || {}).gl || {}).kept || []).catch(() => []);
+            for (const k of kept) {
+              for (let i = 0; i < (k.texts || []).length; i += 1) await writeFile(join(outDir, `prog_${cs.key}_L${load}_n${k.n}_${k.why.replace(/[^a-z]+/g, '-')}_${k.ms}ms_${i}.glsl`), k.texts[i]);
+            }
+            rec.kept = kept.map((k) => ({ n: k.n, ms: k.ms, why: k.why, len: (k.texts || []).map((x) => x.length) }));
+          }
         }
         try {
           const helper = await ctx.newPage();
