@@ -21,6 +21,7 @@ import { startingDesign } from './app/design';
 import { visitorsAddress } from './app/doors';
 import { createDesignStore, type DesignStore } from './app/history';
 import { dropLinkOnChange } from './app/link';
+import { lighterLevel, lostBefore, tabStore, tellDidNotLoad, watchLost } from './app/lost';
 import { changeView } from './app/view';
 import { runProbe, showProbeCannotDraw } from './app/probe';
 import { FILM_RELEASE, filmPanelWhole, heightFall, listHeld, releaseCatalogue, releaseFall } from './app/release';
@@ -106,6 +107,12 @@ function start(): void {
   const blockout = params.get('scene') !== 'test';
   // The interface is mounted on the live page of the scene built from a design. Every other page stays as it was.
   const withUi = blockout && mode === 'live';
+  // A LOST PICTURE (src/app/lost.ts): how many times this visit's page was loaded again after its picture was lost.
+  // Such a page starts lighter, by that count alone and never by a word in the address: a level down for each time
+  // where the address names none, with no sharp start and no finer make at rest (further down).
+  const lostStore = withUi ? tabStore() : null;
+  const lostTimes = withUi ? lostBefore(lostStore) : 0;
+  if (lostTimes > 0 && params.get('level') === null) level = lighterLevel(level, lostTimes);
   // A page asked with `budget` in its address counts what it draws and holds (src/app/budget.ts, npm run measure -- --budget).
   // The watch is set before the renderer makes its first texture; every other page pays nothing.
   const budget = budgetFromAddress(location.search, window.WebGL2RenderingContext?.prototype, window);
@@ -118,10 +125,36 @@ function start(): void {
     if (mode === 'probe') return showProbeCannotDraw(config, canvas);
     if (!withUi) throw err;
     canvas.remove();
-    showCannotDraw();
+    // A page loaded again after a lost picture that gets no context drew the tree a moment ago: the browser holds
+    // the context back. It is told to load the page again, not that it cannot draw.
+    if (lostTimes > 0) tellDidNotLoad();
+    else showCannotDraw();
     return;
   }
   budget?.watch(renderer.gl);
+  // A LOST PICTURE (src/app/lost.ts), the visitor's page alone: from the loss on the canvas is hidden, nothing more
+  // is drawn, the preloader does not open, and the page is loaded again clean, a bounded number of times.
+  const lost = withUi
+    ? watchLost({
+        canvas,
+        isLost: () => renderer.gl.getContext().isContextLost(),
+        store: lostStore,
+        hidden: () => document.visibilityState === 'hidden',
+        onSeen: (heard) => {
+          const seen = (): void => {
+            if (document.visibilityState === 'hidden') return;
+            document.removeEventListener('visibilitychange', seen);
+            heard();
+          };
+          document.addEventListener('visibilitychange', seen);
+        },
+        after: (ms, run) => void window.setTimeout(run, ms),
+        reload: () => location.reload(),
+        tell: () => tellDidNotLoad(),
+      })
+    : null;
+  // A context lost in the renderer's own making is heard here, before anything is built on it.
+  lost?.gone();
 
   // THE HAND-OVER (row 145, src/app/release.ts): the live page is handed the catalogue cut to the release list, and
   // every other page the whole catalogue (the film, the capture, the autopilot and the probe are not a visitor's
@@ -212,7 +245,8 @@ function start(): void {
   // Row 157, the sharp start: a live page that names no level starts at the screen's own pixel ratio, up to
   // `levels.sharpStartRatio`, and falls back to its level's own ratio when the meter finds it slow (src/scenes/levels.ts).
   // A level named in the address keeps its own ratio, unless start=sharp stands beside it (src/app/sharp.ts).
-  let sharp = mode === 'live' && sharpFromAddress(location.search);
+  // A page that comes after a lost picture has no sharp start (src/app/lost.ts).
+  let sharp = mode === 'live' && lostTimes === 0 && sharpFromAddress(location.search);
   /** The meter's newest step, for the review line; the meter is made further down. */
   let stepOf: () => { fps: number } | null = () => null;
   /** Whether the page began at the sharp start's ratio: a rest may take that ratio again (decision (850), point 5). */
@@ -396,6 +430,8 @@ function start(): void {
     const doorWaits = doorWord !== 'open' && (DOOR_WAITS_FINEST || (REVIEW_BUILD && doorWord === 'wait'));
     let door: ReturnType<typeof createDoor> | null = null;
     const opened = (ok: boolean): void => {
+      // The preloader is never opened onto a lost picture (src/app/lost.ts): the page is on its way again.
+      if (lost?.gone()) return;
       if (frames < 2) {
         requestAnimationFrame(() => opened(ok));
         return;
@@ -459,7 +495,9 @@ function start(): void {
   // build; on, in a review build alone, walks the way of a page that names no level also where one is named.
   const finestWord = finestFromAddress(location.search);
   const finestAsked = REVIEW_BUILD && (finestWord === 'on' || finestWord === 'wait');
-  const restAs = { named: named && !finestAsked, finest: finestWord !== 'off' };
+  // A page that comes after a lost picture rests as one that names its level: on its own rung, with no finer make
+  // and no finest needles (src/app/lost.ts).
+  const restAs = { named: (named && !finestAsked) || lostTimes > 0, finest: finestWord !== 'off' && lostTimes === 0 };
   // The first finest frame (decision (880), point 2): where the visit waits for the fir, the fir is told once that
   // the visit may rest under finest, and the word stays closed until the fir says ready (src/app/rest.ts).
   const finestWaits = FINEST_WAITS_READY || (REVIEW_BUILD && finestWord === 'wait');
@@ -468,6 +506,8 @@ function start(): void {
   if (mode === 'live') (window as unknown as { __CTB_REST?: unknown }).__CTB_REST = { report: () => ({ ...restReport(), moving: { level, sharp }, drawn: drawnAt, ratio: drawnRatio }), ...(REVIEW_BUILD ? { floor: (ms: number | null) => restFloor(ms) } : {}) };
   let lastFrame = -1;
   const loop = (now: number) => {
+    // A lost picture ends the frames for good (src/app/lost.ts): a context the browser gives back is not drawn on.
+    if (lost?.gone()) return;
     if (first < 0) first = now;
     if (meter && lastFrame >= 0) {
       // The meter counts moving frames only (point 4): a resting frame, however slow, never steps a visitor down.

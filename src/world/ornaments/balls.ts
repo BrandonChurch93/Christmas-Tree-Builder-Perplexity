@@ -1001,11 +1001,53 @@ export function ownTrialsOn(): OwnTrials {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
+/**
+ * The room along a line from a place, as the drawing's text: one function for each picture it reads.
+ *
+ * THE MEND OF DEC 29. The word fineroom used to give this one function a switch of its own (a `bool readFine` the
+ * mirror set before its sharp read and cleared after it), so every one of the function's calls held both reads. The
+ * Direct3D shader compiler that Chrome and Edge use on Windows ran out of stack on that text and took the browser's
+ * graphics process with it: the page stood white (measured Dec 29 on a hosted Windows machine, Chrome 159, the exit
+ * code STATUS_STACK_OVERFLOW while this program linked). The same arithmetic is now two functions with no switch: the
+ * shared picture's, which is the text as it stood without the word, and the fine picture's, called once.
+ */
+const roomRead = (name: string, picture: string, gleam: boolean): string => `vec3 ${name}(vec3 from, vec3 way, float blur) {
+  if (uOwn > 0.5) return textureLod(tRoom, way, blur).rgb;
+  vec3 p = (uToBox * vec4(from, 1.0)).xyz;
+  vec3 d = mat3(uToBox) * way;
+  vec3 wall = mix(uBoxMin, uBoxMax, step(0.0, d));
+  vec3 toward = mix(vec3(-1.0), vec3(1.0), step(0.0, d));
+  vec3 t3 = (wall - p) * toward / max(abs(d), vec3(1e-6));
+  float t = max(0.0, min(min(t3.x, t3.y), t3.z));
+  vec3 seen = textureLod(${picture}, uFromBox * (p + d * t - uTakenAt), blur).rgb;
+  if (uCrown.a <= 0.0) return seen;
+  // The crown stands in the line's way for as long as the line runs inside its cone.
+  vec3 q = (uToTree * vec4(from, 1.0)).xyz;
+  vec3 e = mat3(uToTree) * way;
+  float inside = 0.0;
+  float stride = 0.03;
+  float at = 0.02;
+  for (int i = 0; i < 8; i += 1) {
+    vec3 s = q + e * at;
+    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
+    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
+    // step falls out whole at either end: the soft band is the step's own length along the line.
+    float stepEnd = s.y + e.y * stride;
+    float stepTop = max(s.y, stepEnd);
+    float stepLow = min(s.y, stepEnd);
+    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
+    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
+    inside += within * stride;
+    at += stride;
+    stride *= 1.45;
+  }
+  return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
+}`;
+
 const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS): string => /* glsl */ `
 uniform samplerCube tRoom;
 ${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
 uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
-bool readFine = false;        // true while a mirror's own sharp read is under way
 ` : ''}uniform float uOwn;
 uniform mat4 uToBox;
 uniform mat3 uFromBox;
@@ -1244,40 +1286,10 @@ float fineLodMore(vec3 way) {
   return clamp(uLods + uFineMore + log2(max(span * ${glsl(2 / Math.PI / ornamentSettings.ballGleam.fine)}, 1e-6)), 0.0, uLods + uFineMore);
 }
 ` : ''}` : ''}// The room along a line from a place: the picture read toward where the line meets the room's walls.
-vec3 room(vec3 from, vec3 way, float blur) {
-  if (uOwn > 0.5) return textureLod(tRoom, way, blur).rgb;
-  vec3 p = (uToBox * vec4(from, 1.0)).xyz;
-  vec3 d = mat3(uToBox) * way;
-  vec3 wall = mix(uBoxMin, uBoxMax, step(0.0, d));
-  vec3 toward = mix(vec3(-1.0), vec3(1.0), step(0.0, d));
-  vec3 t3 = (wall - p) * toward / max(abs(d), vec3(1e-6));
-  float t = max(0.0, min(min(t3.x, t3.y), t3.z));
-  ${finep ? `vec3 toward3 = uFromBox * (p + d * t - uTakenAt);
-  vec3 seen = readFine ? textureLod(tRoomFine, toward3, blur).rgb : textureLod(tRoom, toward3, blur).rgb;` : `vec3 seen = textureLod(tRoom, uFromBox * (p + d * t - uTakenAt), blur).rgb;`}
-  if (uCrown.a <= 0.0) return seen;
-  // The crown stands in the line's way for as long as the line runs inside its cone.
-  vec3 q = (uToTree * vec4(from, 1.0)).xyz;
-  vec3 e = mat3(uToTree) * way;
-  float inside = 0.0;
-  float stride = 0.03;
-  float at = 0.02;
-  for (int i = 0; i < 8; i += 1) {
-    vec3 s = q + e * at;
-    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
-    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
-    // step falls out whole at either end: the soft band is the step's own length along the line.
-    float stepEnd = s.y + e.y * stride;
-    float stepTop = max(s.y, stepEnd);
-    float stepLow = min(s.y, stepEnd);
-    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
-    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
-    inside += within * stride;
-    at += stride;
-    stride *= 1.45;
-  }
-  return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
-}
-
+${roomRead('room', 'tRoom', gleam)}
+${finep ? `// The word fineroom: the same line read from the fine picture (the mirror's sharp read alone).
+${roomRead('roomFine', 'tRoomFine', gleam)}
+` : ''}
 // The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
 // tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
 // either side of it and a bud under it.
@@ -1710,9 +1722,7 @@ void main() {
     vec3 seen;
     // The word fineroom: the sharp read is of the fine picture in a frame that has one.
     if (uFineMore > 0.5 && uOwn < 0.5) {
-      readFine = true;
-      seen = room(vWorld, way, finerMore);
-      readFine = false;
+      seen = roomFine(vWorld, way, finerMore);
     } else {
       seen = room(vWorld, way, finer);
     }` : `vec3 seen = room(vWorld, way, finer);`}

@@ -32,7 +32,11 @@ describe('the fine room stands under the word fineroom', () => {
     const on = ballFragment();
     expect(on).toContain('uniform samplerCube tRoomFine;');
     expect(on.split('textureLod(tRoomFine').length - 1).toBe(1);
-    expect(on.split('readFine = true;').length - 1).toBe(1);
+    // The mend of Dec 29: the fine read is a function of its own, named once and called once, and the shared read
+    // holds no switch between the two pictures (the text Windows' Direct3D compiler ran out of stack on).
+    expect(on.split('roomFine(').length - 1).toBe(2);
+    expect(on.split('textureLod(tRoom,').length - 1).toBe(off.split('textureLod(tRoom,').length - 1 + 1);
+    expect(on).not.toContain('readFine');
     // Every line of the text that is off is in the text that is on but the three the word rewrites.
     const kept = new Set(on.split('\n'));
     const gone = off.split('\n').filter((line) => !kept.has(line));
