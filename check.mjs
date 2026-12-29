@@ -21,6 +21,11 @@ const channel = engineName !== 'chromium' || process.env.CTB_CHANNEL === 'none' 
 const headed = process.env.CTB_HEADED === '1';
 const vsync = process.env.CTB_VSYNC === '1';
 const tagOf = process.env.CTB_TAG || '';
+// CTB_DEEP=1: time the page's WebGL calls and keep what stood before a lost context. CTB_FRESH=1: a new browser
+// for every load. CTB_ARGS: further words for the browser, parted by spaces.
+const deep = process.env.CTB_DEEP === '1';
+const fresh = process.env.CTB_FRESH === '1';
+const EXTRA = (process.env.CTB_ARGS || '').split(' ').filter(Boolean);
 await mkdir(join(outDir, 'jpg'), { recursive: true });
 
 const TYPES = {
@@ -64,7 +69,7 @@ const WAYS = [
 ];
 const launch = (name, args) =>
   engineName === 'chromium'
-    ? engine.launch({ ...(channel ? { channel } : {}), headless: !headed, args: name === 'plain' ? [] : [...COMMON.filter((x) => name !== 'swiftshader' || x !== '--enable-gpu'), ...args] })
+    ? engine.launch({ ...(channel ? { channel } : {}), headless: !headed, args: name === 'plain' ? [...EXTRA] : [...COMMON.filter((x) => name !== 'swiftshader' || x !== '--enable-gpu'), ...args, ...EXTRA] })
     : engine.launch({ headless: !headed });
 const SOFT = /swiftshader|llvmpipe|softpipe|software|basic render/i;
 const within = (promise, ms, what) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error(`${what} did not end in ${ms} ms`)), ms))]);
@@ -115,7 +120,10 @@ for (const [name, where] of Object.entries(plan.sites || {})) sites[name] = wher
 
 const init = (cfg) => {
   const w = (window.__w = { lost: [], csp: [], blend: [], blendCalls: 0, raf: 0, ctx: null, attrs: '', err: [] });
-  window.addEventListener('webglcontextlost', () => w.lost.push('lost@' + Math.round(performance.now())), true);
+  window.addEventListener('webglcontextlost', (e) => {
+    w.lost.push('lost@' + Math.round(performance.now()) + (e && e.statusMessage ? ':' + String(e.statusMessage).slice(0, 80) : ''));
+    if (w.gl && !w.gl.atLoss) w.gl.atLoss = { at: Math.round(performance.now()), ring: w.gl.ring.slice(), notable: w.gl.notable.slice(-60) };
+  }, true);
   window.addEventListener('webglcontextrestored', () => w.lost.push('restored@' + Math.round(performance.now())), true);
   document.addEventListener('securitypolicyviolation', (e) => { if (w.csp.length < 20) w.csp.push(`${e.violatedDirective} | ${String(e.blockedURI).slice(0, 80)}`); });
   // Float pictures the page draws into (its scene, its sample sum, its glow levels) are noted as they are made, so a
@@ -189,12 +197,54 @@ const init = (cfg) => {
     }
     return out;
   };
+  // CTB_DEEP: how long each WebGL call of the page held the page, which were slow, and the last calls before the
+  // browser took the drawing surface away.
+  const NAMES = ['compileShader', 'linkProgram', 'getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'texImage2D', 'texSubImage2D', 'texStorage2D', 'texStorage3D', 'texImage3D', 'texSubImage3D', 'compressedTexImage2D', 'compressedTexSubImage2D', 'generateMipmap', 'renderbufferStorage', 'renderbufferStorageMultisample', 'checkFramebufferStatus', 'blitFramebuffer', 'readPixels', 'finish', 'flush', 'getError', 'getExtension', 'fenceSync', 'clientWaitSync', 'getSyncParameter', 'bufferData', 'getUniformLocation', 'getActiveUniform', 'getActiveAttrib', 'getAttribLocation', 'copyTexSubImage2D', 'getParameter', 'getUniformBlockIndex', 'getBufferSubData'];
+  const QUIET = { drawArrays: 1, drawElements: 1, drawArraysInstanced: 1, drawElementsInstanced: 1, drawRangeElements: 1, clear: 1, bufferData: 1, getUniformLocation: 1, getActiveUniform: 1, getActiveAttrib: 1, getAttribLocation: 1, getParameter: 1, flush: 1, texSubImage2D: 1, blitFramebuffer: 1, getExtension: 1 };
+  const deepHook = (c) => {
+    const g = w.gl || (w.gl = { calls: 0, byName: {}, slow: [], ring: [], notable: [], atLoss: null, fail: [], progs: { linked: 0, compiled: 0, statusReads: 0, completionReads: 0, failed: 0, first: null, lastLink: null, firstStatus: null }, parallel: null });
+    const note = (name, ms, a, r) => {
+      g.calls += 1;
+      const b = g.byName[name] || (g.byName[name] = [0, 0, 0]);
+      b[0] += 1; b[1] += ms; if (ms > b[2]) b[2] = ms;
+      const at = Math.round(performance.now());
+      let extra = '';
+      if (name === 'getProgramParameter') extra = a[1] === 0x8b82 ? 'LINK_STATUS=' + r : a[1] === 0x91b1 ? 'COMPLETION=' + r : a[1] === 0x8b83 ? 'VALIDATE=' + r : '0x' + Number(a[1]).toString(16);
+      else if (name === 'getShaderParameter') extra = a[1] === 0x8b81 ? 'COMPILE_STATUS=' + r : a[1] === 0x91b1 ? 'COMPLETION=' + r : '0x' + Number(a[1]).toString(16);
+      else if (name === 'texStorage2D' || name === 'renderbufferStorageMultisample' || name === 'renderbufferStorage' || name === 'texImage2D' || name === 'texStorage3D' || name === 'texImage3D') extra = a.slice(0, 6).map((x) => (typeof x === 'number' ? x : typeof x)).join(',');
+      else if (name === 'getError' || name === 'checkFramebufferStatus') extra = String(r);
+      else if (name === 'getExtension') extra = String(a[0]) + '=' + (r ? 1 : 0);
+      else if (name === 'readPixels') extra = a.slice(0, 4).join(',');
+      else if (name === 'getParameter') extra = '0x' + Number(a[0]).toString(16);
+      if (ms >= 25) { g.slow.push([at, name, Math.round(ms), extra]); if (g.slow.length > 90) { g.slow.sort((x, y) => y[2] - x[2]); g.slow.length = 60; } }
+      if (!g.atLoss) {
+        const row = [at, name, Math.round(ms * 10) / 10, extra];
+        g.ring.push(row); if (g.ring.length > 50) g.ring.shift();
+        if (!QUIET[name] || ms >= 8) { g.notable.push(row); if (g.notable.length > 400) g.notable.splice(0, 200); }
+      }
+      if (name === 'compileShader') g.progs.compiled += 1;
+      if (name === 'linkProgram') { g.progs.linked += 1; g.progs.lastLink = at; if (g.progs.first === null) g.progs.first = at; }
+      if (name === 'getProgramParameter') {
+        if (a[1] === 0x8b82) {
+          g.progs.statusReads += 1; if (g.progs.firstStatus === null) g.progs.firstStatus = at;
+          if (r === false) { g.progs.failed += 1; if (g.fail.length < 5) { let log = ''; try { log = String(c.getProgramInfoLog(a[0])).slice(0, 700); } catch (e) { log = 'no log: ' + e; } g.fail.push({ at, lost: c.isContextLost(), log }); } }
+        } else if (a[1] === 0x91b1) g.progs.completionReads += 1;
+      }
+    };
+    for (const name of NAMES) {
+      const f = c[name];
+      if (typeof f !== 'function') continue;
+      c[name] = function (...a) { const t = performance.now(); const r = f.apply(c, a); note(name, performance.now() - t, a, r); return r; };
+    }
+    try { g.parallel = !!c.getExtension('KHR_parallel_shader_compile'); } catch (e) { g.parallel = String(e).slice(0, 60); }
+  };
   const gc = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (kind, attrs) {
     const c = gc.call(this, kind, attrs);
     if (c && /webgl/.test(kind) && !w.all.some((x) => x.c === c)) {
       if (!w.ctx) { w.ctx = c; w.attrs = JSON.stringify(attrs || {}); }
       hook(c, this);
+      if (cfg.deep) deepHook(c);
     }
     return c;
   };
@@ -231,8 +281,34 @@ const state = (doScan) => {
   };
 };
 
-const browser = await launch(way[0], way[1]);
-result.browser = browser.version();
+let browser = fresh ? null : await launch(way[0], way[1]);
+if (browser) result.browser = browser.version();
+// What the browser itself says of its graphics: the page chrome://gpu, its feature list and its log lines.
+const gpuText = async (b) => {
+  const c = await b.newContext();
+  try {
+    const p = await c.newPage();
+    await p.goto('chrome://gpu', { timeout: 30000 });
+    await p.waitForTimeout(2500);
+    const t = await p.evaluate(() => {
+      const iv = document.querySelector('info-view');
+      const root = iv && iv.shadowRoot ? iv.shadowRoot : document.body;
+      return String(root.innerText || root.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n');
+    });
+    return t;
+  } finally { await c.close().catch(() => {}); }
+};
+let gpuN = 0;
+const keepGpu = async (b, name) => {
+  if (!deep || engineName !== 'chromium') return;
+  try {
+    const t = await within(gpuText(b), 45000, 'reading chrome://gpu');
+    const i = t.indexOf('Log Messages');
+    const text = t.length > 30000 ? `${t.slice(0, 14000)}\n[...]\n${i >= 0 ? t.slice(i, i + 16000) : t.slice(-16000)}` : t;
+    gpuN += 1;
+    await writeFile(join(outDir, `gpu_${String(gpuN).padStart(2, '0')}_${name}.txt`), text);
+  } catch (e) { result.notes.push(`chrome://gpu not read after ${name}: ${String(e).slice(0, 160)}`); }
+};
 const started = Date.now();
 const budgetMs = Number(process.env.CTB_BUDGET_MS || 1700000);
 try {
@@ -241,16 +317,23 @@ try {
       if (Date.now() - started > budgetMs) { result.notes.push(`left out for time: ${cs.key} load ${load}`); continue; }
       const rec = { key: cs.key, site: cs.site, load, w: cs.w, h: cs.h, dpr: cs.dpr, touch: !!cs.touch, clock: cs.clock || 0, shots: [], log: [] };
       result.loads.push(rec);
+      if (fresh) { browser = await launch(way[0], way[1]); result.browser = browser.version(); }
       const ctx = await browser.newContext({
         viewport: { width: cs.w, height: cs.h }, deviceScaleFactor: cs.dpr || 1, ...(engineName === 'firefox' ? {} : { isMobile: !!cs.touch }), hasTouch: !!cs.touch,
         reducedMotion: cs.reduced ? 'reduce' : 'no-preference',
         ...(cs.touch ? { userAgent: engineName === 'webkit' ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' } : {}),
       });
       try {
-        await ctx.addInitScript(init, { step: cs.clock || 0 });
+        await ctx.addInitScript(init, { step: cs.clock || 0, deep });
         const page = await ctx.newPage();
-        const add = (s) => { if (rec.log.length < 40) rec.log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`); };
-        page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') add(`[${m.type()}] ${m.text().replace(/\s+/g, ' ').slice(0, 260)}`); });
+        const seen = new Map();
+        const add = (s) => {
+          const k = s.slice(0, 200);
+          if (seen.has(k)) { seen.set(k, seen.get(k) + 1); return; }
+          seen.set(k, 1);
+          if (rec.log.length < (deep ? 140 : 40)) rec.log.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${s}`);
+        };
+        page.on('console', (m) => { if (deep || m.type() === 'error' || m.type() === 'warning') add(`[${m.type()}] ${m.text().replace(/\s+/g, ' ').slice(0, deep ? 1200 : 260)}`); });
         page.on('pageerror', (e) => add('[pageerror] ' + String((e && e.stack) || e).replace(/\s+/g, ' ').slice(0, 300)));
         page.on('requestfailed', (r) => add(`[requestfailed] ${r.url().slice(-90)} ${r.failure() ? r.failure().errorText : ''}`));
         page.on('response', (r) => { if (r.status() >= 400) add(`[http ${r.status()}] ${r.url().slice(-110)}`); });
@@ -328,6 +411,19 @@ try {
           }
         }
         rec.seconds = (Date.now() - t0) / 1000;
+        rec.repeats = [...seen].filter(([, n]) => n > 1).map(([k, n]) => `${n}x ${k.slice(0, 110)}`).slice(0, 40);
+        if (deep) {
+          rec.gl = await page.evaluate(() => {
+            const g = (window.__w || {}).gl;
+            if (!g) return null;
+            const r1 = (x) => Math.round(x * 10) / 10;
+            return {
+              calls: g.calls, parallel: g.parallel, progs: g.progs, fail: g.fail,
+              byName: Object.fromEntries(Object.entries(g.byName).sort((a, b) => b[1][1] - a[1][1]).slice(0, 24).map(([k, v]) => [k, [v[0], r1(v[1]), r1(v[2])]])),
+              slow: [...g.slow].sort((a, b) => a[0] - b[0]).slice(0, 70), atLoss: g.atLoss, lastNotable: g.atLoss ? null : g.notable.slice(-25),
+            };
+          }).catch((e) => ({ error: String(e).slice(0, 160) }));
+        }
         try {
           const helper = await ctx.newPage();
           for (const [shot, b64] of shots) {
@@ -360,12 +456,13 @@ try {
       } finally {
         await ctx.close().catch(() => {});
       }
+      if (fresh) { await keepGpu(browser, `${cs.key}_L${load}`); await browser.close().catch(() => {}); browser = null; }
       await save();
-      console.log(`${rec.key} L${rec.load}: open ${rec.openS} s; ${rec.shots.map((s) => `${s.tag}:w${s.pic ? s.pic.white : '?'}/m${s.pic ? s.pic.mean : '?'}/n${s.rest && typeof s.rest === 'object' ? s.rest.asked : '?'}${s.rest && s.rest.make ? s.rest.make.mark[0] : '-'}/b${s.blendCalls}@${s.canvas ? s.canvas[0] : '?'}${s.scan && s.scan.bad ? '!BAD' + s.scan.bad : ''}`).join(' ')}${rec.failed ? ' FAILED ' + rec.failed : ''}${rec.error ? ' ERROR ' + rec.error.slice(0, 120) : ''}`);
+      console.log(`${rec.key} L${rec.load}: lost ${JSON.stringify(((rec.shots[rec.shots.length - 1] || {}).lost) || [])}; errors ${rec.log.length}; open ${rec.openS} s; ${rec.shots.map((s) => `${s.tag}:w${s.pic ? s.pic.white : '?'}/m${s.pic ? s.pic.mean : '?'}/n${s.rest && typeof s.rest === 'object' ? s.rest.asked : '?'}${s.rest && s.rest.make ? s.rest.make.mark[0] : '-'}/b${s.blendCalls}@${s.canvas ? s.canvas[0] : '?'}${s.scan && s.scan.bad ? '!BAD' + s.scan.bad : ''}`).join(' ')}${rec.failed ? ' FAILED ' + rec.failed : ''}${rec.error ? ' ERROR ' + rec.error.slice(0, 120) : ''}`);
     }
   }
 } finally {
-  await browser.close();
+  if (browser) { await keepGpu(browser, 'end'); await browser.close().catch(() => {}); }
 }
 await save();
 console.log(JSON.stringify({ chosen: result.chosen, renderer: (result.ways.find((w) => w.name === result.chosen) || {}).renderer, loads: result.loads.length }));
