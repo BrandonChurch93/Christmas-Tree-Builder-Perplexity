@@ -7,7 +7,7 @@ import { chromium, webkit, firefox } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, stat, writeFile, mkdir } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 
 const outDir = process.env.CTB_OUT || '/tmp/ctb-check-out';
 const plan = JSON.parse(process.env.CTB_PLAN_FILE ? readFileSync(process.env.CTB_PLAN_FILE, 'utf8') : process.env.CTB_PLAN || '{}');
@@ -37,19 +37,23 @@ const TYPES = {
   '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.glb': 'model/gltf-binary',
   '.ktx2': 'image/ktx2', '.exr': 'application/octet-stream', '.hdr': 'application/octet-stream',
 };
-async function serve(dist) {
+async function serve(folders) {
+  // One folder, or several parted by '+': the first that holds the file serves it.
+  const dists = folders.split('+').map((d) => resolve(d));
   const server = createServer(async (req, res) => {
-    try {
-      const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-      let file = normalize(join(dist, path));
-      if (file !== dist && !file.startsWith(dist + sep)) { res.writeHead(403).end(); return; }
-      if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
-      const body = await readFile(file);
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
-      res.end(body);
-    } catch {
-      res.writeHead(404).end('not found');
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    for (const dist of dists) {
+      try {
+        let file = normalize(join(dist, path));
+        if (file !== dist && !file.startsWith(dist + sep)) { res.writeHead(403).end(); return; }
+        if ((await stat(file)).isDirectory()) file = join(file, 'index.html');
+        const body = await readFile(file);
+        res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' });
+        res.end(body);
+        return;
+      } catch { /* the next folder */ }
     }
+    res.writeHead(404).end('not found');
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   return `http://127.0.0.1:${server.address().port}/`;
@@ -270,6 +274,24 @@ const init = (cfg) => {
       if (!w.ctx) { w.ctx = c; w.attrs = JSON.stringify(attrs || {}); }
       hook(c, this);
       if (cfg.deep) deepHook(c);
+      // A check's own forced loss while the page still loads: the picture's context is taken away cfg.loseAtStart.ms
+      // after it is made, in the first cfg.loseAtStart.times loadings of this tab (counted in the tab's store under
+      // the check's own key), and given back after .back ms where that is asked.
+      if (cfg.loseAtStart && this.id === 'view') {
+        let n = 0;
+        try { n = Number(sessionStorage.getItem('__chk_forced') || 0); } catch (e) { n = 0; }
+        if (n < cfg.loseAtStart.times) {
+          try { sessionStorage.setItem('__chk_forced', String(n + 1)); } catch (e) { /* no store */ }
+          setTimeout(() => {
+            try {
+              const x = c.getExtension('WEBGL_lose_context');
+              x.loseContext();
+              w.forced = (w.forced || 0) + 1;
+              if (cfg.loseAtStart.back > 0) setTimeout(() => { try { x.restoreContext(); } catch (e) { w.forcedErr = String(e).slice(0, 80); } }, cfg.loseAtStart.back);
+            } catch (e) { w.forcedErr = String(e).slice(0, 80); }
+          }, cfg.loseAtStart.ms);
+        }
+      }
     }
     return c;
   };
@@ -303,6 +325,11 @@ const state = (doScan) => {
     dpr: window.devicePixelRatio, coarse: matchMedia('(pointer: coarse)').matches,
     ds: JSON.stringify({ ...document.documentElement.dataset, ...document.body.dataset }).slice(0, 200),
     contexts: (w.all || []).length, scan,
+    ready: document.readyState, told: !!window.__ctbTold,
+    tab: (() => { try { return sessionStorage.getItem('ctb-lost'); } catch (e) { return 'x'; } })(),
+    canvasShown: c ? getComputedStyle(c).visibility : null, forced: w.forced || 0, forcedErr: w.forcedErr || null,
+    forcedTab: (() => { try { return sessionStorage.getItem('__chk_forced'); } catch (e) { return 'x'; } })(),
+    app: !!document.querySelector('#app'),
   };
 };
 
@@ -349,7 +376,7 @@ try {
         ...(cs.touch ? { userAgent: engineName === 'webkit' ? 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' : 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' } : {}),
       });
       try {
-        await ctx.addInitScript(init, { step: cs.clock || 0, deep, named });
+        await ctx.addInitScript(init, { step: cs.clock || 0, deep, named, loseAtStart: cs.loseAtStart || null });
         const page = await ctx.newPage();
         const seen = new Map();
         const add = (s) => {
@@ -363,6 +390,15 @@ try {
         page.on('requestfailed', (r) => add(`[requestfailed] ${r.url().slice(-90)} ${r.failure() ? r.failure().errorText : ''}`));
         page.on('response', (r) => { if (r.status() >= 400) add(`[http ${r.status()}] ${r.url().slice(-110)}`); });
         page.on('crash', () => add('[page crashed]'));
+        // every loading of the page itself: the first, and each time the page loads itself again
+        rec.navs = 0; rec.lostSeen = []; rec.levelSeen = [];
+        page.on('framenavigated', (f) => { if (f === page.mainFrame()) { rec.navs += 1; add(`[loaded ${rec.navs}] ${f.url().slice(-50)}`); } });
+        const note = (st) => {
+          if (!st) return;
+          for (const x of st.lost || []) { const k = `n${rec.navs}:${x}`; if (!rec.lostSeen.includes(k)) rec.lostSeen.push(k); }
+          const mv = st.rest && typeof st.rest === 'object' ? st.rest.moving : null;
+          if (mv) { const k = `n${rec.navs}:${mv.level}${mv.sharp ? '+sharp' : ''}`; if (!rec.levelSeen.includes(k)) rec.levelSeen.push(k); }
+        };
         const t0 = Date.now();
         const url = sites[cs.site] + (cs.query || '');
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 }).catch((e) => add('[goto] ' + String(e).slice(0, 200)));
@@ -370,26 +406,41 @@ try {
         let openAt = null;
         let fadeAt = null;
         let last = null;
-        while (Date.now() - t0 < 150000) {
-          last = await page.evaluate(state).catch((e) => ({ error: String(e).slice(0, 120) }));
-          if (last.loader && last.loader.startsWith('shown op') && Number(last.loader.slice(9)) < 1 && fadeAt === null) fadeAt = Date.now();
-          if (last.loader === 'gone' || last.loader === 'hidden') { openAt = Date.now(); break; }
-          await page.waitForTimeout(60);
-        }
-        rec.openS = openAt === null ? null : (openAt - t0) / 1000;
-        rec.fadeS = fadeAt === null ? null : (fadeAt - t0) / 1000;
-        if (openAt === null) { rec.failed = 'the preloader did not go in 150 s'; openAt = Date.now(); }
         const shots = [];
         const scanMode = cs.scan === undefined ? 2 : cs.scan;
         const shoot = async (tag, at, lastOfSeries = false) => {
           const st = await page.evaluate(state, scanMode === 1 || (scanMode === 2 && lastOfSeries)).catch((e) => ({ error: String(e).slice(0, 120) }));
+          note(st);
           const file = `${cs.key}_L${load}_${tag}.jpg`;
           const t = Date.now();
           const jpg = await page.screenshot({ path: join(outDir, 'jpg', file), type: 'jpeg', quality: Number(process.env.CTB_JPEG || 84), timeout: 60000, scale: 'css' }).catch((e) => { add('[screenshot] ' + String(e).slice(0, 160)); return null; });
-          const shot = { tag, file, asked: at, s: (t - t0) / 1000, sinceOpen: (t - openAt) / 1000, shotMs: Date.now() - t, ...st };
+          const shot = { tag, file, asked: at, s: (t - t0) / 1000, sinceOpen: openAt === null ? null : (t - openAt) / 1000, shotMs: Date.now() - t, navs: rec.navs, ...st };
           rec.shots.push(shot);
           if (jpg) shots.push([shot, jpg.toString('base64')]);
         };
+        // Waits until the page stands open (its preloader gone on a page that is not still loading) or tells its one
+        // line that it did not load; with cs.watch, keeps a picture every cs.watch seconds of the wait.
+        const waitOpen = async (from, limitS, tagHead) => {
+          let nextShot = cs.watch ? from + cs.watch * 1000 : Infinity;
+          let n = 0;
+          while (Date.now() - from < limitS * 1000) {
+            last = await page.evaluate(state).catch((e) => ({ error: String(e).slice(0, 120) }));
+            note(last);
+            if (last.loader && last.loader.startsWith('shown op') && Number(last.loader.slice(9)) < 1 && fadeAt === null) fadeAt = Date.now();
+            if (last.told) return { told: Date.now() };
+            if ((last.loader === 'gone' || last.loader === 'hidden') && last.ready && last.ready !== 'loading') return { open: Date.now() };
+            if (Date.now() >= nextShot && n < 40) { await shoot(`${tagHead}${n}`, (Date.now() - from) / 1000); n += 1; nextShot = Date.now() + cs.watch * 1000; }
+            await page.waitForTimeout(60);
+          }
+          return {};
+        };
+        const openWithin = cs.openWithin || 150;
+        const first = await waitOpen(t0, openWithin, 'w');
+        if (first.told) { rec.toldS = (first.told - t0) / 1000; openAt = first.told; }
+        else if (first.open) openAt = first.open;
+        rec.openS = first.open ? (first.open - t0) / 1000 : null;
+        rec.fadeS = fadeAt === null ? null : (fadeAt - t0) / 1000;
+        if (openAt === null) { rec.failed = `the preloader did not go in ${openWithin} s`; openAt = Date.now(); }
         const afters = cs.after || [0.3, 1, 2, 4, 8];
         for (let i = 0; i < afters.length; i++) {
           const wait = openAt + afters[i] * 1000 - Date.now();
@@ -414,6 +465,58 @@ try {
               await shoot(`c${i}`, afterPress[i], i === afterPress.length - 1);
             }
           }
+        }
+        if (cs.lose && !rec.toldS) {
+          // A loss after the page stands open. 'ext': by the context's own extension, and it stays lost. 'ext-back':
+          // the same, given back after cs.loseBack seconds. 'crash': the browser's graphics process is ended.
+          rec.saved = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, String(localStorage.getItem(k)).length]))).catch(() => null);
+          const navsBefore = rec.navs;
+          const tL = Date.now();
+          if (cs.lose === 'crash') {
+            const p2 = await ctx.newPage();
+            await p2.goto('chrome://gpucrash', { timeout: 15000 }).catch((e) => add('[gpucrash] ' + String(e).slice(0, 120)));
+            await p2.close().catch(() => {});
+            await page.bringToFront().catch(() => {});
+            rec.loseDid = 'crash asked';
+          } else {
+            rec.loseDid = await page.evaluate((back) => {
+              const all = (window.__w || {}).all || [];
+              const hit = all.find((x) => x.canvas && x.canvas.id === 'view') || all[0];
+              if (!hit) return 'no context';
+              const x = hit.c.getExtension('WEBGL_lose_context');
+              if (!x) return 'no extension';
+              x.loseContext();
+              if (back > 0) setTimeout(() => { try { x.restoreContext(); } catch (e) { /* gone */ } }, back * 1000);
+              return 'lost';
+            }, cs.lose === 'ext-back' ? cs.loseBack || 1 : 0).catch((e) => String(e).slice(0, 120));
+          }
+          const during = cs.duringLose || [0.3, 2];
+          for (let i = 0; i < during.length; i++) {
+            const wait = tL + during[i] * 1000 - Date.now();
+            if (wait > 0) await page.waitForTimeout(wait);
+            await shoot(`d${i}`, during[i]);
+          }
+          // until the page has loaded itself again and stands open, or tells its line
+          let back = {};
+          const lim = cs.reopenWithin || 150;
+          while (Date.now() - tL < lim * 1000) {
+            if (rec.navs > navsBefore || (last && last.told)) { back = await waitOpen(Date.now(), Math.max(5, lim - (Date.now() - tL) / 1000), 'x'); break; }
+            last = await page.evaluate(state).catch((e) => ({ error: String(e).slice(0, 120) }));
+            note(last);
+            await page.waitForTimeout(100);
+          }
+          rec.reloadsAfterLoss = rec.navs - navsBefore;
+          if (back.told) rec.toldS = (back.told - t0) / 1000;
+          rec.reopenS = back.open ? (back.open - tL) / 1000 : null;
+          if (back.open) openAt = back.open; else if (back.told) openAt = back.told;
+          const afterLose = cs.afterLose || [0.3, 2, 6, 12];
+          const fromL = back.open || back.told || Date.now();
+          for (let i = 0; i < afterLose.length; i++) {
+            const wait = fromL + afterLose[i] * 1000 - Date.now();
+            if (wait > 0) await page.waitForTimeout(wait);
+            await shoot(`l${i}`, afterLose[i], i === afterLose.length - 1);
+          }
+          rec.savedAfter = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, String(localStorage.getItem(k)).length]))).catch(() => null);
         }
         if (cs.reload) {
           // the same profile again: what the page saved (the design, the marks) is there, as on a returning visit

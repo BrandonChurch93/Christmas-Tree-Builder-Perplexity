@@ -1,6 +1,6 @@
-# Dec 29, 2026: a render check. Opens the public address in real browsers on hosted Windows machines (Direct3D)
-# and keeps pictures and numbers: which WebGL calls were slow and what the browser says of its graphics.
-# It changes nothing in the app.
+# Dec 29, 2026: a render check. Opens a built copy of the page (the folders site_fix and site_rec) in Chrome on
+# hosted Windows machines (Direct3D) and keeps pictures and numbers: whether the page opens, what it does when its
+# picture is lost, and whether named shader texts link there. It changes nothing in the app.
 name: render-check
 on:
   push:
@@ -15,18 +15,73 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: parts
+          - name: pairs
             run: bisect
-            group: a
-            dump: '1'
-          - name: functions
-            run: bisect
-            group: b
-            dump: '0'
-          - name: loops
-            run: bisect
-            group: c
-            dump: '0'
+            pairs: pairs
+          - name: fix_a
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^(fix_mbp14|fix_d1)$'
+          - name: fix_b
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^(fix_small|fix_phone)$'
+          - name: fix_named
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '1'
+            only: '^fix_mbp14$'
+          - name: levels
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^level_'
+          - name: fix_window
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '1'
+            deep: '1'
+            named: '0'
+            only: '^fix_d1$'
+          - name: lose_open
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_open_'
+          - name: lose_start
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_start_'
+          - name: rec
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^rec_'
     steps:
       - uses: actions/checkout@v4
       - name: keep crash records
@@ -61,8 +116,9 @@ jobs:
           CTB_OUT: out/win_${{ matrix.name }}
           CTB_CHANNEL: chrome
           CTB_WAY: d3d11
-          CTB_GROUP: ${{ matrix.group }}
-          CTB_DUMP: ${{ matrix.dump }}
+          CTB_PAIRS: ${{ matrix.pairs }}
+          CTB_REPEAT: '2'
+          CTB_HLSL: none
       - name: Chrome on ${{ matrix.name }}
         if: matrix.run != 'bisect'
         continue-on-error: true
@@ -74,14 +130,15 @@ jobs:
           grep -i -E "gpu|angle|d3d|hang|watchdog|lost|device|memory|crash|exit" out/win_${{ matrix.name }}/browser_stderr.txt | cut -c1-400 | sort | uniq -c | sort -rn | head -60 || true
         env:
           CTB_OUT: out/win_${{ matrix.name }}
-          CTB_PLAN_FILE: plan_win.json
+          CTB_PLAN_FILE: ${{ matrix.plan }}
+          CTB_BUDGET_MS: '1260000'
           CTB_CHANNEL: chrome
           CTB_WAY: ${{ matrix.way }}
           CTB_ARGS: ${{ matrix.args }} --enable-logging=stderr
           CTB_HEADED: ${{ matrix.headed }}
           CTB_VSYNC: '1'
           CTB_JPEG: '60'
-          CTB_DEEP: '1'
+          CTB_DEEP: ${{ matrix.deep }}
           CTB_FRESH: '1'
           CTB_NAMED: ${{ matrix.named }}
           CTB_ONLY: ${{ matrix.only }}

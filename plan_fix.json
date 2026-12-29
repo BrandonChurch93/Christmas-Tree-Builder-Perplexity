@@ -1,0 +1,24 @@
+{
+  "sites": {
+    "fix": "dir:site_fix",
+    "rec": "dir:site_rec+site_fix"
+  },
+  "cases": [
+    { "key": "fix_mbp14", "site": "fix", "w": 1512, "h": 857, "dpr": 2, "loads": 3, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] },
+    { "key": "fix_d1", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "loads": 3, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "pressName": "twinkle", "afterPress": [0.3, 2, 6] },
+    { "key": "fix_small", "site": "fix", "w": 800, "h": 600, "dpr": 1, "loads": 2, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] },
+    { "key": "fix_phone", "site": "fix", "w": 390, "h": 844, "dpr": 3, "touch": true, "loads": 3, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "pressName": "cool white", "afterPress": [0.3, 2, 6] },
+    { "key": "level_medium", "site": "fix", "query": "?level=medium", "w": 1440, "h": 900, "dpr": 1, "loads": 2, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "press": 0 },
+    { "key": "level_low", "site": "fix", "query": "?level=low", "w": 1440, "h": 900, "dpr": 1, "loads": 2, "openWithin": 300, "watch": 20, "after": [0.3, 1.5, 4, 9], "press": 0 },
+    { "key": "lose_open_stays", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 300, "after": [0.3, 3], "press": 0, "lose": "ext", "duringLose": [0.3, 2], "reopenWithin": 300, "afterLose": [0.3, 2, 6] },
+    { "key": "lose_open_back", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 300, "after": [0.3, 3], "press": 0, "lose": "ext-back", "loseBack": 1, "duringLose": [0.3], "reopenWithin": 300, "afterLose": [0.3, 2, 6] },
+    { "key": "lose_open_crash", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 300, "after": [0.3, 3], "press": 0, "lose": "crash", "duringLose": [0.3, 2], "reopenWithin": 300, "afterLose": [0.3, 2, 6] },
+    { "key": "lose_open_phone", "site": "fix", "w": 390, "h": 844, "dpr": 3, "touch": true, "openWithin": 300, "after": [0.3, 3], "press": 0, "lose": "ext", "duringLose": [0.3, 2], "reopenWithin": 300, "afterLose": [0.3, 2, 6] },
+    { "key": "lose_start_once", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 420, "watch": 4, "after": [0.3, 2, 6], "press": 0, "loseAtStart": { "ms": 2500, "times": 1, "back": 0 } },
+    { "key": "lose_start_back", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 420, "watch": 4, "after": [0.3, 2, 6], "press": 0, "loseAtStart": { "ms": 2500, "times": 1, "back": 800 } },
+    { "key": "lose_start_always", "site": "fix", "w": 1440, "h": 900, "dpr": 1, "openWithin": 420, "watch": 4, "after": [0.3, 2, 6, 12], "press": 0, "loseAtStart": { "ms": 2500, "times": 9, "back": 0 } },
+    { "key": "lose_start_phone", "site": "fix", "w": 390, "h": 844, "dpr": 3, "touch": true, "openWithin": 420, "watch": 4, "after": [0.3, 2, 6, 12], "press": 0, "loseAtStart": { "ms": 2500, "times": 9, "back": 0 } },
+    { "key": "rec_mbp14", "site": "rec", "w": 1512, "h": 857, "dpr": 2, "openWithin": 420, "watch": 15, "after": [0.3, 2, 6, 12], "press": 0 },
+    { "key": "rec_d1", "site": "rec", "w": 1440, "h": 900, "dpr": 1, "openWithin": 420, "watch": 15, "after": [0.3, 2, 6, 12], "press": 0 }
+  ]
+}

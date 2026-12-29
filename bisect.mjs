@@ -2,8 +2,13 @@
 // and keeps for each: how long the compile and the link took, whether they passed, and whether the WebGL context
 // was lost. A browser is kept until a context is lost, then a fresh one is started. It changes nothing anywhere.
 import { chromium } from 'playwright';
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync as readRaw, writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createHash } from 'node:crypto';
+
+// A text is read with plain line ends, whatever the checkout made of them.
+const readFileSync = (file, enc) => readRaw(file, enc).replace(/\r\n/g, '\n');
 
 const out = process.env.CTB_OUT || 'out/bisect';
 mkdirSync(out, { recursive: true });
@@ -173,8 +178,26 @@ const one = async (name, fs, vs, more) => {
   result.rows.push(row); save();
   console.log(JSON.stringify({ name: row.name, okF: row.okF, ok: row.ok, lost: row.lost, compileMs: row.compileMs, linkMs: row.linkMs, drawMs: row.drawMs, lostAt: row.lostAt, hlsl: row.hlsl, error: row.error, log: (row.log || row.logF || row.logV || '').slice(0, 200) }));
 };
-const extra = existsSync(join(dir, 'variants.mjs')) ? (await import(new URL(`${dir}/variants.mjs`, `file://${process.cwd().replace(/\\/g, '/')}/`).href)).default({ R, pipe, head, fs0, vsBall, vsHook, C1, C2, C3 }) : [];
-for (const [name, f, vs] of [...VARIANTS, ...extra]) {
+// CTB_PAIRS: a folder of texts named <name>_vs.glsl and <name>_fs.glsl. Each pair is linked alone, CTB_REPEAT times
+// (2 where not said), and nothing else is run. CTB_ONLY then names pairs.
+const pairsDir = process.env.CTB_PAIRS || '';
+if (pairsDir) {
+  const names = readdirSync(pairsDir).filter((f) => f.endsWith('_fs.glsl')).map((f) => f.slice(0, -8)).sort();
+  const repeat = Number(process.env.CTB_REPEAT || 2);
+  const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
+  result.pairs = [];
+  for (let r = 1; r <= repeat; r += 1) {
+    for (const name of names) {
+      if (only.length && !only.includes(name)) continue;
+      const fs = readFileSync(join(pairsDir, `${name}_fs.glsl`), 'utf8');
+      const vs = readFileSync(join(pairsDir, `${name}_vs.glsl`), 'utf8');
+      if (r === 1) result.pairs.push({ name, vs: [Buffer.byteLength(vs), sha(vs)], fs: [Buffer.byteLength(fs), sha(fs)] });
+      await one(`${name}#${r}`, fs, vs);
+    }
+  }
+}
+const extra = !pairsDir && existsSync(join(dir, 'variants.mjs')) ? (await import(pathToFileURL(resolve(dir, 'variants.mjs')).href)).default({ R, pipe, head, fs0, vsBall, vsHook, C1, C2, C3 }) : [];
+for (const [name, f, vs] of pairsDir ? [] : [...VARIANTS, ...extra]) {
   if (only.length && !only.includes(name)) continue;
   if (group && !(GROUPS[group] || []).includes(name)) continue;
   let fs;
