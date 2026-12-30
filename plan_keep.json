@@ -1,0 +1,38 @@
+{
+ "sites": {
+  "live": "https://www.brandonchurchportfolio.com/try/christmas-tree-builder/index.html"
+ },
+ "cases": [
+  {
+   "key": "live_keep_phone",
+   "site": "live",
+   "w": 390,
+   "h": 844,
+   "dpr": 3,
+   "touch": true,
+   "openWithin": 300,
+   "after": [
+    0.3,
+    3,
+    9
+   ],
+   "pressName": "cool white",
+   "afterPress": [
+    0.3,
+    2,
+    6
+   ],
+   "lose": "ext",
+   "duringLose": [
+    0.3,
+    2
+   ],
+   "reopenWithin": 300,
+   "afterLose": [
+    0.3,
+    2,
+    6
+   ]
+  }
+ ]
+}

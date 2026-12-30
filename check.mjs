@@ -24,6 +24,9 @@ const tagOf = process.env.CTB_TAG || '';
 // CTB_DEEP=1: time the page's WebGL calls and keep what stood before a lost context. CTB_FRESH=1: a new browser
 // for every load. CTB_ARGS: further words for the browser, parted by spaces.
 const deep = process.env.CTB_DEEP === '1';
+// CTB_PRESS_MS: how long a press on a button may take before the check gives it up (8 s unless said). On a software
+// driver the page can hold its thread for longer than that right after it opens.
+const PRESS_MS = Number(process.env.CTB_PRESS_MS || 8000);
 const fresh = process.env.CTB_FRESH === '1';
 // CTB_NAMED=1 (with CTB_DEEP=1): after every linkProgram of the page, read its link status at once, so each
 // program is timed alone; keeps the name the page gives each program, and the text of the slow and failed ones.
@@ -471,7 +474,7 @@ try {
           if (idx >= 0) {
             const btn = page.locator('#app button:visible:not([disabled])').nth(idx);
             const tPress = Date.now();
-            await (cs.touch ? btn.tap({ timeout: 8000 }) : btn.click({ timeout: 8000 })).catch((e) => add('[press] ' + String(e).slice(0, 160)));
+            await (cs.touch ? btn.tap({ timeout: PRESS_MS }) : btn.click({ timeout: PRESS_MS })).catch((e) => add('[press] ' + String(e).slice(0, 160)));
             const afterPress = cs.afterPress || [0.1, 0.5, 1.5, 4, 8];
             for (let i = 0; i < afterPress.length; i++) {
               const wait = tPress + afterPress[i] * 1000 - Date.now();
