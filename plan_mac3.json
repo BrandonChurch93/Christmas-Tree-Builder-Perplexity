@@ -1,0 +1,98 @@
+{
+ "sites": {
+  "live": "https://www.brandonchurchportfolio.com/try/christmas-tree-builder/index.html",
+  "pplx": "https://christmastreebuilder.pplx.app/"
+ },
+ "cases": [
+  {
+   "key": "live_mbp14",
+   "site": "live",
+   "w": 1512,
+   "h": 857,
+   "dpr": 2,
+   "loads": 2,
+   "openWithin": 300,
+   "watch": 20,
+   "after": [
+    0.3,
+    1.5,
+    4,
+    9
+   ],
+   "pressName": "cool white",
+   "afterPress": [
+    0.3,
+    2,
+    6
+   ]
+  },
+  {
+   "key": "live_phone",
+   "site": "live",
+   "w": 390,
+   "h": 844,
+   "dpr": 3,
+   "touch": true,
+   "loads": 2,
+   "openWithin": 300,
+   "watch": 20,
+   "after": [
+    0.3,
+    1.5,
+    4,
+    9
+   ],
+   "pressName": "cool white",
+   "afterPress": [
+    0.3,
+    2,
+    6
+   ]
+  },
+  {
+   "key": "pplx_mbp14",
+   "site": "pplx",
+   "w": 1512,
+   "h": 857,
+   "dpr": 2,
+   "loads": 2,
+   "openWithin": 300,
+   "watch": 20,
+   "after": [
+    0.3,
+    1.5,
+    4,
+    9
+   ],
+   "pressName": "cool white",
+   "afterPress": [
+    0.3,
+    2,
+    6
+   ]
+  },
+  {
+   "key": "pplx_phone",
+   "site": "pplx",
+   "w": 390,
+   "h": 844,
+   "dpr": 3,
+   "touch": true,
+   "loads": 1,
+   "openWithin": 300,
+   "watch": 20,
+   "after": [
+    0.3,
+    1.5,
+    4,
+    9
+   ],
+   "pressName": "cool white",
+   "afterPress": [
+    0.3,
+    2,
+    6
+   ]
+  }
+ ]
+}
