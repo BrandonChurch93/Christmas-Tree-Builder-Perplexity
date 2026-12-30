@@ -37,6 +37,7 @@ const TYPES = {
   '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.glb': 'model/gltf-binary',
   '.ktx2': 'image/ktx2', '.exr': 'application/octet-stream', '.hdr': 'application/octet-stream',
 };
+const SERVERS = [];
 async function serve(folders) {
   // One folder, or several parted by '+': the first that holds the file serves it.
   const dists = folders.split('+').map((d) => resolve(d));
@@ -56,6 +57,10 @@ async function serve(folders) {
     res.writeHead(404).end('not found');
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  // The servers of dir: cases must not hold the process open once the plan is through (they did: every dir: job
+  // ran to the workflow's limit with its record already written).
+  server.unref();
+  SERVERS.push(server);
   return `http://127.0.0.1:${server.address().port}/`;
 }
 
@@ -602,3 +607,4 @@ try {
 }
 await save();
 console.log(JSON.stringify({ chosen: result.chosen, renderer: (result.ways.find((w) => w.name === result.chosen) || {}).renderer, loads: result.loads.length }));
+for (const server of SERVERS) server.close();

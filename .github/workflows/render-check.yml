@@ -1,6 +1,7 @@
 # Dec 29, 2026: a render check. Opens a built copy of the page (the folders site_fix and site_rec) in Chrome on
 # hosted Windows machines (Direct3D) and keeps pictures and numbers: whether the page opens, what it does when its
 # picture is lost, and whether named shader texts link there. It changes nothing in the app.
+# site_fix is the build of the candidate (candidate/white-page-1229); pairs3 holds the five program pairs that build links.
 name: render-check
 on:
   push:
@@ -10,18 +11,110 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: pairs
             run: bisect
-            pairs: pairs2
-          - name: dump
-            run: dump
-          - name: d3dc
-            run: d3dc
+            pairs: pairs3
+          - name: fix_mbp14
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^fix_mbp14$'
+          - name: fix_d1
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^fix_d1$'
+          - name: fix_small
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^fix_small$'
+          - name: fix_phone
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^fix_phone$'
+          - name: level_medium
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^level_medium$'
+          - name: level_low
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^level_low$'
+          - name: fix_named
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '1'
+            only: '^fix_mbp14$'
+          - name: fix_window
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '1'
+            deep: '1'
+            named: '0'
+            only: '^fix_d1$'
+          - name: lose_open_a
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_open_(stays|back)$'
+          - name: lose_open_b
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_open_(crash|phone)$'
+          - name: lose_start_a
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_start_(once|back)$'
+          - name: lose_start_b
+            plan: plan_fix.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^lose_start_(always|phone)$'
     steps:
       - uses: actions/checkout@v4
       - name: keep crash records
@@ -59,58 +152,8 @@ jobs:
           CTB_PAIRS: ${{ matrix.pairs }}
           CTB_REPEAT: '2'
           CTB_HLSL: none
-      - name: Crash record of the whole program (${{ matrix.name }})
-        if: matrix.run == 'dump'
-        continue-on-error: true
-        shell: bash
-        run: |
-          mkdir -p out/win_${{ matrix.name }}
-          node dump.mjs 2> out/win_${{ matrix.name }}/dump_stderr.txt || true
-          tail -c 1200 out/win_${{ matrix.name }}/dump_stderr.txt || true
-        env:
-          CTB_OUT: out/win_${{ matrix.name }}
-          CTB_CHANNEL: chrome
-          CTB_WAY: d3d11
-          CTB_PAIRS: pairs2
-          CTB_NAME: z9_whole_ball
-          CTB_PROFILE: C:\ctbprofile
-          CTB_CRASH_DIR: C:\ctbcrash
-      - name: Names for the crash record (${{ matrix.name }})
-        if: matrix.run == 'dump'
-        continue-on-error: true
-        timeout-minutes: 8
-        shell: pwsh
-        run: |
-          $o = "out\win_${{ matrix.name }}"
-          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-          if (-not (Test-Path $cdb)) { 'no cdb on this machine'; exit 0 }
-          $app = (Get-ChildItem 'C:\Program Files\Google\Chrome\Application' -Directory | Where-Object { $_.Name -match '^\d' } | Select-Object -First 1).FullName
-          foreach ($f in (Get-ChildItem $o -Filter 'cdb_*_dump.txt')) {
-            $n = $f.Name -replace 'cdb_(\d+)_dump.txt', '$1'
-            $d = (Get-Content $f.FullName -Raw).Trim()
-            & $cdb -z $d -i "$app;C:\Windows\System32" -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols" -cf "$o\cdb_$n.txt" 2>&1 | Out-File -FilePath "$o\cdb_${n}_out.txt" -Encoding utf8
-            Get-Content "$o\cdb_${n}_out.txt" | Select-String -Pattern '^[0-9a-f]{2,3} |^\(|Exception|overflow|d3dcompiler|----' | Select-Object -First 170
-          }
-      - name: Compiler stack (${{ matrix.name }})
-        if: matrix.run == 'd3dc'
-        continue-on-error: true
-        shell: bash
-        run: |
-          mkdir -p out/win_${{ matrix.name }}
-          node bisect.mjs 2> out/win_${{ matrix.name }}/bisect_stderr.txt || true
-          ls out/win_${{ matrix.name }} | head -40
-          python --version
-          python d3dc.py all out/win_${{ matrix.name }} out/win_${{ matrix.name }}/d3dc.json
-        env:
-          CTB_OUT: out/win_${{ matrix.name }}
-          CTB_CHANNEL: chrome
-          CTB_WAY: d3d11
-          CTB_PAIRS: pairs2
-          CTB_REPEAT: '1'
-          CTB_HLSL: all
-          CTB_COMPILE_ONLY: '1'
       - name: Chrome on ${{ matrix.name }}
-        if: matrix.run != 'bisect' && matrix.run != 'dump' && matrix.run != 'd3dc'
+        if: matrix.run != 'bisect'
         continue-on-error: true
         shell: bash
         run: |
@@ -121,7 +164,7 @@ jobs:
         env:
           CTB_OUT: out/win_${{ matrix.name }}
           CTB_PLAN_FILE: ${{ matrix.plan }}
-          CTB_BUDGET_MS: '1260000'
+          CTB_BUDGET_MS: '2100000'
           CTB_CHANNEL: chrome
           CTB_WAY: ${{ matrix.way }}
           CTB_ARGS: ${{ matrix.args }} --enable-logging=stderr
