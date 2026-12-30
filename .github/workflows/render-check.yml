@@ -1,6 +1,9 @@
-# Dec 29, 2026: a render check. Opens the public address and a built copy of the page (the folder site_fix, the
-# build of candidate/white-page-1229) in Chrome and in WebKit on hosted Mac machines (Apple graphics, Metal) and
-# keeps pictures and numbers: whether the page opens with its picture. It changes nothing in the app.
+# Dec 29, 2026: a render check. Opens a built copy of the page (the folders site_fix and site_rec) in Chrome on
+# hosted Windows machines (Direct3D) and keeps pictures and numbers: whether the page opens, what it does when its
+# picture is lost, and whether named shader texts link there. It changes nothing in the app.
+# site_fix is the build of the candidate (candidate/white-page-1229); pairs3 holds the five program pairs that build links.
+# This push (before the portfolio publishes): the public address at a phone's size, which the first run did not
+# measure validly, and whether a changed design is still there after the candidate's page loads itself again.
 name: render-check
 on:
   push:
@@ -8,79 +11,113 @@ on:
 permissions:
   contents: read
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 40
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: mac_live_metal
-            engine: chromium
-            way: metal
+          - name: pre_live_phone
+            plan: plan_pre.json
+            way: d3d11
+            args: ''
             headed: '0'
-            only: '^live_(mbp14|d1)$'
-          - name: mac_fix_metal
-            engine: chromium
-            way: metal
+            deep: '0'
+            named: '0'
+            only: '^live_phone$'
+          - name: pre_keep
+            plan: plan_pre.json
+            way: d3d11
+            args: ''
             headed: '0'
-            only: '^fix_(mbp14|d1|phone)$'
-          - name: mac_live_window
-            engine: chromium
-            way: plain
-            headed: '1'
-            only: '^live_(mbp14|phone)$'
-          - name: mac_fix_window
-            engine: chromium
-            way: plain
-            headed: '1'
-            only: '^fix_(mbp14|phone)$'
-          - name: mac_webkit
-            engine: webkit
-            way: plain
-            headed: '1'
-            only: '^(live|fix)_mbp14$'
+            deep: '1'
+            named: '0'
+            only: '^keep_(desk|phone)$'
     steps:
       - uses: actions/checkout@v4
-      - name: machine and tools
+      - name: keep crash records
+        shell: pwsh
         run: |
-          sw_vers
-          sysctl -n machdep.cpu.brand_string
-          system_profiler SPDisplaysDataType | head -30
+          $k = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting'
+          New-Item -Path "$k\LocalDumps" -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpFolder -Value 'C:\ctbdumps' -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path "$k\LocalDumps" -Name DumpCount -Value 4 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path $k -Name Disabled -Value 0 -PropertyType DWord -Force | Out-Null
+          New-Item -ItemType Directory -Path C:\ctbdumps -Force | Out-Null
+          Get-ItemProperty $k | Format-List Disabled, DontShowUI
+          Test-Path 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+      - name: tools
+        shell: bash
+        run: |
           node --version
           npm init -y > /dev/null
           npm i playwright --no-audit --no-fund
-          if [ "${{ matrix.engine }}" = "webkit" ]; then npx playwright install webkit; fi
-          ls /Applications | grep -i -E "chrome|safari|edge|firefox" || true
-          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
-      - name: ${{ matrix.engine }} on ${{ matrix.name }}
+          wmic cpu get name,numberofcores,numberoflogicalprocessors || true
+          wmic path win32_videocontroller get name,adapterram,driverversion || true
+      - name: One program at a time (${{ matrix.name }})
+        if: matrix.run == 'bisect'
         continue-on-error: true
-        timeout-minutes: 30
+        shell: bash
         run: |
-          mkdir -p out/${{ matrix.name }}
-          node check.mjs 2> out/${{ matrix.name }}/browser_stderr.txt || true
-          wc -c out/${{ matrix.name }}/browser_stderr.txt
-          grep -i -E "gpu|angle|metal|hang|watchdog|lost|device|memory|crash|exit" out/${{ matrix.name }}/browser_stderr.txt | cut -c1-400 | sort | uniq -c | sort -rn | head -40 || true
+          mkdir -p out/win_${{ matrix.name }}
+          node bisect.mjs 2> out/win_${{ matrix.name }}/bisect_stderr.txt || true
+          tail -c 1500 out/win_${{ matrix.name }}/bisect_stderr.txt || true
         env:
-          CTB_OUT: out/${{ matrix.name }}
-          CTB_PLAN_FILE: plan_mac2.json
-          CTB_BUDGET_MS: '1500000'
-          CTB_ENGINE: ${{ matrix.engine }}
+          CTB_OUT: out/win_${{ matrix.name }}
+          CTB_CHANNEL: chrome
+          CTB_WAY: d3d11
+          CTB_PAIRS: ${{ matrix.pairs }}
+          CTB_REPEAT: '2'
+          CTB_HLSL: none
+      - name: Chrome on ${{ matrix.name }}
+        if: matrix.run != 'bisect'
+        continue-on-error: true
+        shell: bash
+        run: |
+          mkdir -p out/win_${{ matrix.name }}
+          node check.mjs 2> out/win_${{ matrix.name }}/browser_stderr.txt || true
+          wc -c out/win_${{ matrix.name }}/browser_stderr.txt
+          grep -i -E "gpu|angle|d3d|hang|watchdog|lost|device|memory|crash|exit" out/win_${{ matrix.name }}/browser_stderr.txt | cut -c1-400 | sort | uniq -c | sort -rn | head -60 || true
+        env:
+          CTB_OUT: out/win_${{ matrix.name }}
+          CTB_PLAN_FILE: ${{ matrix.plan }}
+          CTB_BUDGET_MS: '2100000'
           CTB_CHANNEL: chrome
           CTB_WAY: ${{ matrix.way }}
-          CTB_ARGS: --enable-logging=stderr
+          CTB_ARGS: ${{ matrix.args }} --enable-logging=stderr
           CTB_HEADED: ${{ matrix.headed }}
           CTB_VSYNC: '1'
           CTB_JPEG: '60'
-          CTB_DEEP: '1'
+          CTB_DEEP: ${{ matrix.deep }}
           CTB_FRESH: '1'
-          CTB_NAMED: '0'
+          CTB_NAMED: ${{ matrix.named }}
           CTB_ONLY: ${{ matrix.only }}
-          CTB_TAG: ${{ matrix.name }}
+          CTB_TAG: win_${{ matrix.name }}
           DEBUG: 'pw:browser'
+      - name: crash records
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $o = "out\win_${{ matrix.name }}"
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001 } -MaxEvents 16 -ErrorAction SilentlyContinue | ForEach-Object { '--- ' + $_.TimeCreated.ToString('o') + ' id ' + $_.Id; $_.Message } | Out-File -FilePath "$o\crash_events.txt" -Encoding utf8
+          if (Test-Path "$o\crash_events.txt") { Get-Content "$o\crash_events.txt" -TotalCount 60 }
+          Get-ChildItem C:\ctbdumps -ErrorAction SilentlyContinue | Format-Table Name, Length
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          $n = 0
+          foreach ($d in (Get-ChildItem C:\ctbdumps -Filter *.dmp -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -First 2)) {
+            $n += 1
+            if ($d.Length -lt 60MB) { Copy-Item $d.FullName "$o\crash_$n.dmp" }
+            if (Test-Path $cdb) {
+              & $cdb -z $d.FullName -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols" -c ".ecxr; kc 70; .echo ----; ~*kc 4; .echo ----; lm; q" 2>&1 | Out-File -FilePath "$o\crash_stack_$n.txt" -Encoding utf8
+              Get-Content "$o\crash_stack_$n.txt" | Select-String -Pattern '^[0-9a-f]{2} |Exception|overflow' | Select-Object -First 90
+            }
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: render-check-${{ matrix.name }}
+          name: render-check-win-${{ matrix.name }}
           path: out
           retention-days: 5

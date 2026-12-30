@@ -423,6 +423,14 @@ try {
           rec.shots.push(shot);
           if (jpg) shots.push([shot, jpg.toString('base64')]);
         };
+        // What the page has saved of the design (length and a short mark of the saved code) and which tiles stand
+        // chosen: to tell whether a changed design is still there after the page has loaded itself again.
+        const mark = () => page.evaluate(() => {
+          let saved = null;
+          try { const v = localStorage.getItem('christmas-tree-builder.design'); if (v !== null) { let h = 5381; for (let i = 0; i < v.length; i++) h = ((h * 33) ^ v.charCodeAt(i)) >>> 0; saved = `${v.length}:${h.toString(16)}`; } } catch (e) { saved = 'x'; }
+          const on = [...document.querySelectorAll('#app button[aria-pressed="true"][data-a]')].map((b) => `${b.dataset.a}=${b.dataset.v || ''}`).slice(0, 12);
+          return { saved, on, hash: location.hash.length };
+        }).catch((e) => ({ error: String(e).slice(0, 100) }));
         // Waits until the page stands open (its preloader gone on a page that is not still loading) or tells its one
         // line that it did not load; with cs.watch, keeps a picture every cs.watch seconds of the wait.
         const waitOpen = async (from, limitS, tagHead) => {
@@ -452,6 +460,7 @@ try {
           if (wait > 0) await page.waitForTimeout(wait);
           await shoot(`a${i}`, afters[i], i === afters.length - 1);
         }
+        rec.markOpen = await mark();
         if (cs.press !== 0) {
           const names = await page.evaluate(() => [...document.querySelectorAll('#app button')].filter((b) => b.offsetParent !== null && !b.disabled).map((b) => (b.getAttribute('aria-label') || b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 36))).catch(() => []);
           rec.buttons = names.slice(0, 60);
@@ -469,6 +478,7 @@ try {
               if (wait > 0) await page.waitForTimeout(wait);
               await shoot(`c${i}`, afterPress[i], i === afterPress.length - 1);
             }
+            rec.markPress = await mark();
           }
         }
         if (cs.lose && !rec.toldS) {
@@ -522,6 +532,7 @@ try {
             await shoot(`l${i}`, afterLose[i], i === afterLose.length - 1);
           }
           rec.savedAfter = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, String(localStorage.getItem(k)).length]))).catch(() => null);
+          rec.markAfterLoss = await mark();
         }
         if (cs.reload) {
           // the same profile again: what the page saved (the design, the marks) is there, as on a returning visit
