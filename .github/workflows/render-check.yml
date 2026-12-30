@@ -2,8 +2,8 @@
 # hosted Windows machines (Direct3D) and keeps pictures and numbers: whether the page opens, what it does when its
 # picture is lost, and whether named shader texts link there. It changes nothing in the app.
 # site_fix is the build of the candidate (candidate/white-page-1229); pairs3 holds the five program pairs that build links.
-# This push (before the portfolio publishes): the public address at a phone's size, which the first run did not
-# measure validly, and whether a changed design is still there after the candidate's page loads itself again.
+# This push: the same check on the exact production address (plan_live.json), after the portfolio put the fix live,
+# and one job on the older published copy (christmastreebuilder.pplx.app), which still carries the build before the fix.
 name: render-check
 on:
   push:
@@ -18,22 +18,78 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: pre_live_phone
-            plan: plan_pre.json
+          - name: live_mbp14
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^live_mbp14$'
+          - name: live_d1
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^live_d1$'
+          - name: live_small
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^live_small$'
+          - name: live_phone
+            plan: plan_live.json
             way: d3d11
             args: ''
             headed: '0'
             deep: '0'
             named: '0'
             only: '^live_phone$'
-          - name: pre_keep
-            plan: plan_pre.json
+          - name: live_named
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '1'
+            only: '^live_mbp14$'
+          - name: live_window
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '1'
+            deep: '1'
+            named: '0'
+            only: '^live_d1$'
+          - name: live_lose_open
+            plan: plan_live.json
             way: d3d11
             args: ''
             headed: '0'
             deep: '1'
             named: '0'
-            only: '^keep_(desk|phone)$'
+            only: '^live_lose_open_(stays|phone)$'
+          - name: live_lose_start
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '1'
+            named: '0'
+            only: '^live_lose_start_(once|always)$'
+          - name: pplx_mbp14
+            plan: plan_live.json
+            way: d3d11
+            args: ''
+            headed: '0'
+            deep: '0'
+            named: '0'
+            only: '^pplx_mbp14$'
     steps:
       - uses: actions/checkout@v4
       - name: keep crash records
