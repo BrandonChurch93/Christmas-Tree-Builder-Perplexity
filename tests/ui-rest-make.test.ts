@@ -347,7 +347,15 @@ describe('the rest: the loop\'s lines in src/main.ts', () => {
   it('decision (857), 5 (a): the loop reads the address word finest; its saying on is a review build\'s alone', () => {
     expect(main).toContain('const finestWord = finestFromAddress(location.search);');
     expect(main).toContain("const finestAsked = REVIEW_BUILD && (finestWord === 'on' || finestWord === 'wait');");
-    expect(main).toContain("const restAs = { named: named && !finestAsked, finest: finestWord !== 'off' };");
+    // Dec 29, 2026 (src/app/lost.ts, tests/lost.test.ts): a page loaded again after a lost picture rests as one that
+    // names its level, with no finest. Where no picture was lost (`lostTimes` is 0) the line says what it said before:
+    // named: named && !finestAsked, finest: finestWord !== 'off'.
+    expect(main).toContain("const restAs = { named: (named && !finestAsked) || lostTimes > 0, finest: finestWord !== 'off' && lostTimes === 0 };");
+    const restAs = (named: boolean, finestAsked: boolean, finestWord: string, lostTimes: number) => ({ named: (named && !finestAsked) || lostTimes > 0, finest: finestWord !== 'off' && lostTimes === 0 });
+    for (const named of [false, true]) for (const asked of [false, true]) for (const word of ['', 'on', 'wait', 'off']) {
+      expect(restAs(named, asked, word, 0), `${named} ${asked} ${word}`).toEqual({ named: named && !asked, finest: word !== 'off' });
+      expect(restAs(named, asked, word, 1), `${named} ${asked} ${word} after a loss`).toEqual({ named: true, finest: false });
+    }
     expect(loop).toContain('at: { named: restAs.named, finest: finestOpen(!restAs.finest, finestWaits, scene.scene.userData.finestReady), sharp: sharpStart, devicePixelRatio: dpr },');
   });
   it('a release build mounts no floor to lift: the entry is a review build\'s', () => {
