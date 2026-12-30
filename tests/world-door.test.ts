@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import config from '../config/showcase.json';
 import { DOOR_WHY, DOOR_WORDS, doorAnswer, doorAsk, doorLean, doorSeed, doorTilt, showLook, type DoorCatalogue } from '../src/world/ornaments/door';
-import { buildRealBalls, wornShareOf } from '../src/world/ornaments/balls';
+import { ballFragment, buildRealBalls, wornShareOf } from '../src/world/ornaments/balls';
+import { partFragment } from '../src/world/ornaments/parts';
 import { boxSpace } from '../src/world/ornaments/roomSpace';
 import { isReal } from '../src/world/ornaments/build';
 import { ornamentSettings } from '../src/world/ornaments/ornamentSettings';
@@ -330,8 +331,11 @@ describe('the door for one ornament alone', () => {
     const told = handed(buildRealBalls([ball], { ...ask, glitterLean: 0.25, glitterCopy: 4 }).group);
     expect([told.lean, told.copy]).toEqual([0.25, 4]);
     // By the program's text: the two numbers are read in the flake's own function and in the Glitter's branch,
-    // the flake is called from that branch alone, and so no ball of another finish is drawn by them.
-    const text = room.program;
+    // the flake is called from that branch alone, and so no ball of another finish is drawn by them. Since the
+    // mend of Dec 29 a ball's glass is drawn by its finish's own part of the one text (src/world/ornaments/parts.ts):
+    // the Glitter ball's program is the Glitter's part, and the branches are read in the whole text it is made of.
+    expect(room.program).toBe(partFragment(ballFragment(), 'glitter'));
+    const text = ballFragment();
     const flakeAt = text.indexOf('vec3 flake(');
     const flakeEnd = text.indexOf('\n}\n', flakeAt);
     const branchAt = text.indexOf('if (vWhat.x < 0.5 && vWhat.z > 1.5 && vWhat.z < 2.5) {');

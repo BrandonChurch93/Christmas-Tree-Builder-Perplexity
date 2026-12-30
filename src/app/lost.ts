@@ -7,9 +7,10 @@
 //      ends for good, the preloader is never opened onto a lost picture, and a context that comes back is never
 //      drawn on as it stands.
 //   2. The page is then loaded again, clean: at once when the browser says the context is back, else after
-//      RESTART_AFTER_MS, and never while the page is out of sight (a browser may hold a hidden page's context back
-//      until it is looked at). The design is in the browser's own store and a link stays in the address, so the tree
-//      comes back as it was left.
+//      RESTART_AFTER_MS, and by either road never while the page is out of sight: it then waits until it is looked
+//      at (a browser may hold a hidden page's context back until then, and a page loaded again unseen would spend
+//      one of the visit's few loadings where nobody looks). The design is in the browser's own store and a link
+//      stays in the address, so the tree comes back as it was left.
 //   3. Never without end: RESTARTS_A_VISIT times in a visit at most. The count is kept in the tab's own store, as
 //      the page's first lines keep theirs (index.html); where it cannot be kept the page is not loaded again at all.
 //      With none left the page's one line stands that it did not load, alone on the dark ground.
@@ -105,11 +106,24 @@ export interface LostWatch {
 export function watchLost(host: LostHost): LostWatch {
   let lost = false;
   let settled = false;
+  let waits = false;
   const again = (): void => {
     if (settled) return;
     settled = true;
     if (keepRestart(host.store)) host.reload();
     else host.tell();
+  };
+  // Both roads to a loading again (the browser's word that the context is back, the clock) come through here: in
+  // sight at once, out of sight when the page is next looked at, and one wait however often it is asked.
+  const whenSeen = (): void => {
+    if (settled) return;
+    if (!host.hidden()) {
+      again();
+      return;
+    }
+    if (waits) return;
+    waits = true;
+    host.onSeen(again);
   };
   const heardLost = (): void => {
     if (lost) return;
@@ -120,14 +134,11 @@ export function watchLost(host: LostHost): LostWatch {
       host.tell();
       return;
     }
-    host.after(RESTART_AFTER_MS, () => {
-      if (host.hidden()) host.onSeen(again);
-      else again();
-    });
+    host.after(RESTART_AFTER_MS, whenSeen);
   };
   host.canvas.addEventListener('webglcontextlost', heardLost);
   host.canvas.addEventListener('webglcontextrestored', () => {
-    if (lost) again();
+    if (lost) whenSeen();
   });
   return {
     gone(): boolean {

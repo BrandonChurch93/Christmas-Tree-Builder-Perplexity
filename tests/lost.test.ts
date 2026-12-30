@@ -219,6 +219,72 @@ describe('a lost picture: the watch', () => {
     expect(store.kept[LOST_KEY]).toBe('1');
   });
 
+  it('does not load a page again that is out of sight when the browser gives the context back there either', () => {
+    const store = memory();
+    const p = page(store);
+    watchLost(p.host);
+    p.lose();
+    p.state.hidden = true;
+    p.restore();
+    expect(p.done).toEqual([]);
+    expect(p.seen).toHaveLength(1);
+    expect(store.kept[LOST_KEY]).toBeUndefined();
+    // The clock runs out and the browser says it once more, still out of sight: nothing is done, and one wait stands.
+    p.timers[0]!.run();
+    p.restore();
+    expect(p.done).toEqual([]);
+    expect(p.seen).toHaveLength(1);
+    expect(store.kept[LOST_KEY]).toBeUndefined();
+    // Looked at: loaded again once, and one loading is counted.
+    p.state.hidden = false;
+    p.seen[0]!();
+    expect(p.done).toEqual(['reload']);
+    expect(store.kept[LOST_KEY]).toBe('1');
+    p.restore();
+    p.seen[0]!();
+    expect(p.done).toEqual(['reload']);
+    expect(store.kept[LOST_KEY]).toBe('1');
+  });
+
+  it('loads a page again at once that was out of sight at the loss and is in sight when the context comes back', () => {
+    const store = memory();
+    const p = page(store);
+    watchLost(p.host);
+    p.state.hidden = true;
+    p.lose();
+    p.state.hidden = false;
+    p.restore();
+    expect(p.done).toEqual(['reload']);
+    expect(p.seen).toEqual([]);
+    expect(store.kept[LOST_KEY]).toBe('1');
+  });
+
+  it('spends none of the visit\'s loadings out of sight: the last one waits too, and the line comes only after it', () => {
+    const store = memory({ [LOST_KEY]: '1' });
+    const p = page(store);
+    watchLost(p.host);
+    p.state.hidden = true;
+    p.lose();
+    p.restore();
+    p.timers[0]!.run();
+    expect(p.done).toEqual([]);
+    expect(store.kept[LOST_KEY]).toBe('1');
+    p.state.hidden = false;
+    p.seen[0]!();
+    expect(p.done).toEqual(['reload']);
+    expect(store.kept[LOST_KEY]).toBe('2');
+    // The page that comes after has none left: the line, in sight or out of it, with no loading.
+    const last = page(store);
+    watchLost(last.host);
+    last.state.hidden = true;
+    last.lose();
+    last.restore();
+    expect(last.done).toEqual(['tell']);
+    expect(last.timers).toEqual([]);
+    expect(last.seen).toEqual([]);
+    expect(store.kept[LOST_KEY]).toBe('2');
+  });
+
   it('is bounded: two loadings again in a visit, then the line, with no clock and no loading', () => {
     const store = memory();
     const loads: string[][] = [];

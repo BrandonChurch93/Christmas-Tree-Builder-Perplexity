@@ -161,13 +161,17 @@ describe('the ornaments at a change of their list', () => {
     // In the scene: the mesh that draws the balls, and the stand-in with its pin on the plain material.
     expect([...before.keys()].sort()).toEqual(['glass balls', 'ornament pins (stand-in)', 'ornaments glass (stand-in)']);
     expect(new Set(before.values()).size).toBe(2);
-    // Out of the scene: the batches of glass and of hooks, as they are handed to the renderer.
+    // Out of the scene: the batches of glass and of hooks, as they are handed to the renderer. A ball's body is
+    // drawn in parts since the mend of Dec 29 (src/world/ornaments/parts.ts): a batch for the glass of each finish
+    // that hangs at a level, and one for cap and loop. The ball with its own picture here wears the mirror's glass.
     const batches = drawnWith(part);
+    const bodyParts = ['Glitter glass', 'Mirror and Mercury glass', 'Satin glass', 'cap and loop'];
     expect([...batches.keys()].sort()).toEqual([
-      'glass ball with its own picture', 'glass balls level 0', 'glass balls level 1', 'glass balls level 2',
+      'glass ball with its own picture, Mirror and Mercury glass', 'glass ball with its own picture, cap and loop',
+      ...[0, 1, 2].flatMap((lv) => bodyParts.map((p) => `glass balls level ${lv}, ${p}`)),
       'ornament hook with its own picture', 'ornament hooks level 0', 'ornament hooks level 1', 'ornament hooks level 2',
     ]);
-    expect(new Set(batches.values()).size).toBe(8);
+    expect(new Set(batches.values()).size).toBe(18);
     const gone = watch([...before.values(), ...batches.values()]);
     try {
       for (const [name, list] of changes) {

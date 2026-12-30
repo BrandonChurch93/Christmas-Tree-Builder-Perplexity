@@ -29,6 +29,7 @@ import { lookSearch } from '../../core/lookSettings';
 import { BULB_POOL_GLSL, emptyPool, type TreePool } from '../lights/pool';
 import { ballShape, hookFoot, hookShape, slitTop } from './ballShape';
 import { keeper, ownTexts, type Lent, type Texts } from './kept';
+import { BALL_PARTS, PART_NAMES, glassPartOf, partFragment, partVertex, runsOf, type BallPart, type GlassPart, type Part, type Run } from './parts';
 import { agedBrass, agedBrassOn, ballGleamOn, capMetal, capMetalOn, capCureOn, capCures, crownRing, flakeHueOn, flakeValueOn, hookGlint, hookGlintOn, fineRoom, fineRoomOn, nearPits, nearPitsOn, ornamentSettings, type Rgb } from './ornamentSettings';
 import type { RoomSpace } from './roomSpace';
 import { ornamentWidth } from './standin';
@@ -1001,53 +1002,11 @@ export function ownTrialsOn(): OwnTrials {
 /** A number as the drawing's text takes it: never a whole number without its point. */
 const glsl = (x: number): string => (Number.isInteger(x) ? x.toFixed(1) : String(x));
 
-/**
- * The room along a line from a place, as the drawing's text: one function for each picture it reads.
- *
- * THE MEND OF DEC 29. The word fineroom used to give this one function a switch of its own (a `bool readFine` the
- * mirror set before its sharp read and cleared after it), so every one of the function's calls held both reads. The
- * Direct3D shader compiler that Chrome and Edge use on Windows ran out of stack on that text and took the browser's
- * graphics process with it: the page stood white (measured Dec 29 on a hosted Windows machine, Chrome 159, the exit
- * code STATUS_STACK_OVERFLOW while this program linked). The same arithmetic is now two functions with no switch: the
- * shared picture's, which is the text as it stood without the word, and the fine picture's, called once.
- */
-const roomRead = (name: string, picture: string, gleam: boolean): string => `vec3 ${name}(vec3 from, vec3 way, float blur) {
-  if (uOwn > 0.5) return textureLod(tRoom, way, blur).rgb;
-  vec3 p = (uToBox * vec4(from, 1.0)).xyz;
-  vec3 d = mat3(uToBox) * way;
-  vec3 wall = mix(uBoxMin, uBoxMax, step(0.0, d));
-  vec3 toward = mix(vec3(-1.0), vec3(1.0), step(0.0, d));
-  vec3 t3 = (wall - p) * toward / max(abs(d), vec3(1e-6));
-  float t = max(0.0, min(min(t3.x, t3.y), t3.z));
-  vec3 seen = textureLod(${picture}, uFromBox * (p + d * t - uTakenAt), blur).rgb;
-  if (uCrown.a <= 0.0) return seen;
-  // The crown stands in the line's way for as long as the line runs inside its cone.
-  vec3 q = (uToTree * vec4(from, 1.0)).xyz;
-  vec3 e = mat3(uToTree) * way;
-  float inside = 0.0;
-  float stride = 0.03;
-  float at = 0.02;
-  for (int i = 0; i < 8; i += 1) {
-    vec3 s = q + e * at;
-    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
-    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
-    // step falls out whole at either end: the soft band is the step's own length along the line.
-    float stepEnd = s.y + e.y * stride;
-    float stepTop = max(s.y, stepEnd);
-    float stepLow = min(s.y, stepEnd);
-    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
-    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
-    inside += within * stride;
-    at += stride;
-    stride *= 1.45;
-  }
-  return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
-}`;
-
 const frag = (most: number, gleam: boolean, pale: boolean, places: number = most, cures: { crown: boolean; loop: boolean } = { crown: false, loop: false }, glint: boolean = false, aged: boolean = false, capm: boolean = false, nearp: boolean = false, finep: boolean = false, trial: Readonly<OwnTrials> = NO_OWN_TRIALS): string => /* glsl */ `
 uniform samplerCube tRoom;
 ${finep ? `uniform samplerCube tRoomFine; // the word fineroom: the shared picture taken a second time, finer
 uniform float uFineMore;      // how many halvings finer it is than the shared one; 0: this frame has none
+bool readFine = false;        // true while a mirror's own sharp read is under way
 ` : ''}uniform float uOwn;
 uniform mat4 uToBox;
 uniform mat3 uFromBox;
@@ -1286,10 +1245,40 @@ float fineLodMore(vec3 way) {
   return clamp(uLods + uFineMore + log2(max(span * ${glsl(2 / Math.PI / ornamentSettings.ballGleam.fine)}, 1e-6)), 0.0, uLods + uFineMore);
 }
 ` : ''}` : ''}// The room along a line from a place: the picture read toward where the line meets the room's walls.
-${roomRead('room', 'tRoom', gleam)}
-${finep ? `// The word fineroom: the same line read from the fine picture (the mirror's sharp read alone).
-${roomRead('roomFine', 'tRoomFine', gleam)}
-` : ''}
+vec3 room(vec3 from, vec3 way, float blur) {
+  if (uOwn > 0.5) return textureLod(tRoom, way, blur).rgb;
+  vec3 p = (uToBox * vec4(from, 1.0)).xyz;
+  vec3 d = mat3(uToBox) * way;
+  vec3 wall = mix(uBoxMin, uBoxMax, step(0.0, d));
+  vec3 toward = mix(vec3(-1.0), vec3(1.0), step(0.0, d));
+  vec3 t3 = (wall - p) * toward / max(abs(d), vec3(1e-6));
+  float t = max(0.0, min(min(t3.x, t3.y), t3.z));
+  ${finep ? `vec3 toward3 = uFromBox * (p + d * t - uTakenAt);
+  vec3 seen = readFine ? textureLod(tRoomFine, toward3, blur).rgb : textureLod(tRoom, toward3, blur).rgb;` : `vec3 seen = textureLod(tRoom, uFromBox * (p + d * t - uTakenAt), blur).rgb;`}
+  if (uCrown.a <= 0.0) return seen;
+  // The crown stands in the line's way for as long as the line runs inside its cone.
+  vec3 q = (uToTree * vec4(from, 1.0)).xyz;
+  vec3 e = mat3(uToTree) * way;
+  float inside = 0.0;
+  float stride = 0.03;
+  float at = 0.02;
+  for (int i = 0; i < 8; i += 1) {
+    vec3 s = q + e * at;
+    float r = max(uCone.y * (uCone.x - s.y), 1e-4);
+    // A step counts by the share of its own stride that runs between the cone's lower end and its point, so no
+    // step falls out whole at either end: the soft band is the step's own length along the line.
+    float stepEnd = s.y + e.y * stride;
+    float stepTop = max(s.y, stepEnd);
+    float stepLow = min(s.y, stepEnd);
+    float stepShare = clamp((min(stepTop, uCone.x) - max(stepLow, uCone.z) + 1e-4) / (stepTop - stepLow + 1e-4), 0.0, 1.0);
+    float within = stepShare * (1.0 - smoothstep(r * 0.85, r, length(s.xz)));
+    inside += within * stride;
+    at += stride;
+    stride *= 1.45;
+  }
+  return mix(seen, uCrown.rgb${gleam ? ' + firGlow' : ''}, 1.0 - exp(-uCrown.a * inside));
+}
+
 // The pressing of one tab of the crown: how high the sheet stands, 0 the field and 1 a boss's top. at: across the
 // tab from -1 to 1 (slit to slit) and up it from 0 (its tip) to 1 (where the slits end). A leaf, a smaller one on
 // either side of it and a bud under it.
@@ -1722,7 +1711,9 @@ void main() {
     vec3 seen;
     // The word fineroom: the sharp read is of the fine picture in a frame that has one.
     if (uFineMore > 0.5 && uOwn < 0.5) {
-      seen = roomFine(vWorld, way, finerMore);
+      readFine = true;
+      seen = room(vWorld, way, finerMore);
+      readFine = false;
     } else {
       seen = room(vWorld, way, finer);
     }` : `vec3 seen = room(vWorld, way, finer);`}
@@ -2364,26 +2355,42 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     uTakenAt: { value: new THREE.Vector3() },
   });
 
-  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean }
+  interface Batch { mesh: THREE.Mesh; geometry: THREE.InstancedBufferGeometry; material: THREE.ShaderMaterial; lent: Lent<THREE.ShaderMaterial>; list: Float32Array; tex: THREE.DataTexture; n: number; triangles: number; own: boolean; run: Run | null }
   const batches: Batch[] = [];
   const rows = Math.max(1, Math.ceil(count / ROW));
-  const fragmentShader = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
-  const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, vertexShader: string, own: boolean, extra: Record<string, THREE.IUniform>): Batch => {
+  // The one text of the drawing. It is sent to the graphics card in parts (./parts.ts, the mend of Dec 29): the
+  // whole of it in one program ran Windows' shader compiler out of stack and left the page white.
+  const wholeFragment = frag(most, ballGleamOn(), flakeHueOn(), row, capCuresDrawn(), hookGlintOn(), agedBrassOn(), capMetalOn(), nearPitsOn(), fineRoomOn(), ownTrialsOn());
+  const batch = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, part: Part, own: boolean, extra: Record<string, THREE.IUniform>, run: Run | null): Batch => {
     const list = new Float32Array(ROW * rows);
     const tex = new THREE.DataTexture(list, ROW, rows, THREE.RedFormat, THREE.FloatType);
     tex.needsUpdate = true;
+    const vertexShader = part === 'hook' ? VERT_HOOK : partVertex(VERT_BALL, part);
+    const fragmentShader = partFragment(wholeFragment, part);
     // The material is the one kept for this batch from the list of balls before (row 127, ./kept.ts).
     const lent = keptFor(name)({ vertexShader, fragmentShader, uniforms: { ...common, ...pictureUniforms(own), ...extra, tList: { value: tex } } });
     const material = lent.material;
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = name;
     mesh.frustumCulled = false;
-    const made = { mesh, geometry, material, lent, list, tex, n: 0, triangles, own };
+    const made = { mesh, geometry, material, lent, list, tex, n: 0, triangles, own, run };
     batches.push(made);
     return made;
   };
+  /** A ball's body as it is drawn: a batch for each part, the three of the glass and then cap and loop. */
+  type Body = Record<BallPart, Batch>;
+  const bodyOf = (name: string, geometry: THREE.InstancedBufferGeometry, triangles: number, own: boolean, extra: Record<string, THREE.IUniform>, runs: { glass: Run; metal: Run } | null): Body => {
+    const made = {} as Body;
+    for (const part of BALL_PARTS) {
+      const run = runs ? (part === 'metal' ? runs.metal : runs.glass) : null;
+      made[part] = batch(`${name}, ${PART_NAMES[part]}`, geometry, run ? run.count / 3 : triangles, part, own, extra, run);
+    }
+    return made;
+  };
+  // The part that draws each ball's glass, by its finish.
+  const glassOf: GlassPart[] = balls.map((ball) => glassPartOf(finishNumber(ball)));
   const perBall: [number, number, number] = [0, 0, 0];
-  const bodies: Batch[] = [];
+  const bodies: Body[] = [];
   const hookBatches: Batch[] = [];
   const geometries: THREE.InstancedBufferGeometry[] = [];
   const H = S.hook;
@@ -2397,6 +2404,8 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     body.setAttribute('normalPlain', new THREE.BufferAttribute(shape.normalPlain, 3));
     body.setAttribute('mat', new THREE.BufferAttribute(shape.mat, 1));
     body.setIndex(new THREE.BufferAttribute(shape.index, 1));
+    // The glass's triangles stand before the metal's in the shape's list: each part is handed its own alone.
+    const runs = runsOf(shape.mat, shape.index);
     const bent = hookShape(lv);
     const hook = new THREE.InstancedBufferGeometry();
     hook.setAttribute('position', new THREE.BufferAttribute(bent.line, 3));
@@ -2410,15 +2419,15 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     const lobes = S.levels.shapes[lv].round / S.ribs.count;
     const diamonds = S.levels.shapes[lv].round / S.quilt.count;
     const ribsIn = { uRibsIn: { value: lobes >= 3 && Number.isInteger(lobes) ? 1 : 0 }, uQuiltIn: { value: diamonds >= 3 && Number.isInteger(diamonds) ? 1 : 0 } };
-    bodies.push(batch(`glass balls level ${lv}`, body, shape.triangles, VERT_BALL, false, ribsIn));
-    hookBatches.push(batch(`ornament hooks level ${lv}`, hook, bent.triangles, VERT_HOOK, false, wire));
+    bodies.push(bodyOf(`glass balls level ${lv}`, body, shape.triangles, false, ribsIn, runs));
+    hookBatches.push(batch(`ornament hooks level ${lv}`, hook, bent.triangles, 'hook', false, wire, null));
     if (lv === 0) {
-      bodies.push(batch('glass ball with its own picture', body, shape.triangles, VERT_BALL, true, ribsIn));
-      hookBatches.push(batch('ornament hook with its own picture', hook, bent.triangles, VERT_HOOK, true, wire));
+      bodies.push(bodyOf('glass ball with its own picture', body, shape.triangles, true, ribsIn, runs));
+      hookBatches.push(batch('ornament hook with its own picture', hook, bent.triangles, 'hook', true, wire, null));
     }
   }
   // Each list in the order it was made: the near level, the near level with its own picture, the middle, the far.
-  const [bodyNear, bodyOwn, bodyMid, bodyFar] = bodies as [Batch, Batch, Batch, Batch];
+  const [bodyNear, bodyOwn, bodyMid, bodyFar] = bodies as [Body, Body, Body, Body];
   const [hookNear, hookOwn, hookMid, hookFar] = hookBatches as [Batch, Batch, Batch, Batch];
   const bodyAt = [bodyNear, bodyMid, bodyFar];
   const hookAt = [hookNear, hookMid, hookFar];
@@ -2634,6 +2643,12 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
   const frustum = new THREE.Frustum();
   const round = new THREE.Sphere();
   const inSight = new Uint8Array(Math.max(1, count));
+  // One batch drawn, by either camera. The parts of a level share its shape, so the count of balls is said anew
+  // for every batch at its draw, and a part is handed its own run of the shape's triangles.
+  const drawBatch = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, b: Batch): void => {
+    b.geometry.instanceCount = b.n;
+    renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, b.run as never);
+  };
   drawer.onBeforeRender = (r, sc, camera) => {
     // While a picture of the room is taken nothing of the balls is in it.
     if (taking || count === 0) return;
@@ -2645,7 +2660,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     // own draw, or while the live app still waits for its first whole picture, there is nothing in hand to draw.
     if ((camera.userData as { floorMirror?: boolean }).floorMirror === true) {
       if (sent !== renderer || !kept.shared.whole) return;
-      for (const b of batches) if (b.n > 0) renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      for (const b of batches) if (b.n > 0) drawBatch(renderer, scene, camera, b);
       return;
     }
     if (sent !== renderer) send(renderer);
@@ -2774,8 +2789,12 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
       const lv = i === widest ? 0 : levelFor(wide(i));
       stats.levels[lv] += 1;
       const [body, hook] = i === owner ? [bodyOwn, hookOwn] : [bodyAt[lv]!, hookAt[lv]!];
-      body.list[body.n] = i;
-      body.n += 1;
+      // A ball is in two lists of its level: the one of its glass's part, and the one of cap and loop.
+      const glass = body[glassOf[i]!];
+      glass.list[glass.n] = i;
+      glass.n += 1;
+      body.metal.list[body.metal.n] = i;
+      body.metal.n += 1;
       if (balls[i]!.noHook) continue;
       hook.list[hook.n] = i;
       hook.n += 1;
@@ -2801,7 +2820,6 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
     if (widest < 0 || owner === widest) drawnNow();
     for (const b of batches) {
       if (b.n === 0) continue;
-      b.geometry.instanceCount = b.n;
       b.tex.needsUpdate = true;
       b.mesh.matrixWorld.copy(drawer.matrixWorld);
       const pic = b.own ? own : shared;
@@ -2816,7 +2834,7 @@ export function buildRealBalls(balls: readonly PlacedBall[], ask: BallsAsk): Rea
         b.material.uniforms.tRoomFine!.value = (fine ?? pic).front.texture;
       }
       (b.material.uniforms.uTakenAt!.value as THREE.Vector3).copy(pic.frontAt);
-      renderer.renderBufferDirect(camera, scene, b.geometry, b.material, b.mesh, null as never);
+      drawBatch(renderer, scene, camera, b);
       stats.draws += 1;
     }
     stats.pictured = true;
